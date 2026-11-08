@@ -1,0 +1,615 @@
+openapi: 3.0.3
+info:
+  title: Shape Up Tracker API
+  version: 1.0.0
+  description: Tracks Shape Up projects
+
+tags:
+  - name: Projects
+    description: Manage Shape Up projects
+  - name: Use cases
+    description: Manage the use cases that make up a project
+  - name: Tasks
+    description: Manage the tasks that make up a use case
+
+paths:
+  /projects:
+    get:
+      tags: [Projects]
+      operationId: listProjects
+      summary: List all projects
+      description: Returns every project, ordered by id.
+      responses:
+        "200":
+          description: All projects
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProjectResponse"
+    post:
+      tags: [Projects]
+      operationId: createProject
+      summary: Create a project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectRequest"
+      responses:
+        "201":
+          description: Project created
+          headers:
+            Location:
+              description: URI of the created project
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "400":
+          $ref: "#/components/responses/InvalidProject"
+
+  /projects/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      tags: [Projects]
+      operationId: getProject
+      summary: Get a project
+      responses:
+        "200":
+          description: The project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+    put:
+      tags: [Projects]
+      operationId: updateProject
+      summary: Replace a project
+      description: Both name and appetiteWeeks are required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProjectRequest"
+      responses:
+        "200":
+          description: Project updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "400":
+          $ref: "#/components/responses/InvalidProject"
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+    delete:
+      tags: [Projects]
+      operationId: deleteProject
+      summary: Delete a project
+      description: Also deletes the project's use cases and tasks.
+      responses:
+        "204":
+          description: Project deleted
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+
+  /projects/{projectId}/use-cases:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdInPath"
+    get:
+      tags: [Use cases]
+      operationId: listUseCases
+      summary: List the use cases of a project
+      description: Returns the project's use cases, ordered by id.
+      responses:
+        "200":
+          description: The project's use cases
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UseCaseResponse"
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+    post:
+      tags: [Use cases]
+      operationId: createUseCase
+      summary: Create a use case in a project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UseCaseRequest"
+      responses:
+        "201":
+          description: Use case created
+          headers:
+            Location:
+              description: URI of the created use case
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UseCaseResponse"
+        "400":
+          $ref: "#/components/responses/InvalidData"
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+
+  /use-cases/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UseCaseId"
+    get:
+      tags: [Use cases]
+      operationId: getUseCase
+      summary: Get a use case
+      responses:
+        "200":
+          description: The use case
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UseCaseResponse"
+        "404":
+          $ref: "#/components/responses/UseCaseNotFound"
+    put:
+      tags: [Use cases]
+      operationId: updateUseCase
+      summary: Replace a use case
+      description: Every field of the request is required. The use case stays in the same project.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UseCaseRequest"
+      responses:
+        "200":
+          description: Use case updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UseCaseResponse"
+        "400":
+          $ref: "#/components/responses/InvalidData"
+        "404":
+          $ref: "#/components/responses/UseCaseNotFound"
+    delete:
+      tags: [Use cases]
+      operationId: deleteUseCase
+      summary: Delete a use case
+      description: Also deletes the use case's tasks.
+      responses:
+        "204":
+          description: Use case deleted
+        "404":
+          $ref: "#/components/responses/UseCaseNotFound"
+
+  /use-cases/{useCaseId}/tasks:
+    parameters:
+      - $ref: "#/components/parameters/UseCaseIdInPath"
+    get:
+      tags: [Tasks]
+      operationId: listTasks
+      summary: List the tasks of a use case
+      description: Returns the use case's tasks, ordered by id.
+      responses:
+        "200":
+          description: The use case's tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TaskResponse"
+        "404":
+          $ref: "#/components/responses/UseCaseNotFound"
+    post:
+      tags: [Tasks]
+      operationId: createTask
+      summary: Create a task in a use case
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskRequest"
+      responses:
+        "201":
+          description: Task created
+          headers:
+            Location:
+              description: URI of the created task
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+        "400":
+          $ref: "#/components/responses/InvalidData"
+        "404":
+          $ref: "#/components/responses/UseCaseNotFound"
+
+  /tasks/{id}:
+    parameters:
+      - $ref: "#/components/parameters/TaskId"
+    get:
+      tags: [Tasks]
+      operationId: getTask
+      summary: Get a task
+      responses:
+        "200":
+          description: The task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+        "404":
+          $ref: "#/components/responses/TaskNotFound"
+    put:
+      tags: [Tasks]
+      operationId: updateTask
+      summary: Replace a task
+      description: The task stays in the same use case. Omitting description or assignedTo clears it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskRequest"
+      responses:
+        "200":
+          description: Task updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+        "400":
+          $ref: "#/components/responses/InvalidData"
+        "404":
+          $ref: "#/components/responses/TaskNotFound"
+    delete:
+      tags: [Tasks]
+      operationId: deleteTask
+      summary: Delete a task
+      responses:
+        "204":
+          description: Task deleted
+        "404":
+          $ref: "#/components/responses/TaskNotFound"
+
+  /tasks/{id}/progress:
+    parameters:
+      - $ref: "#/components/parameters/TaskId"
+    put:
+      tags: [Tasks]
+      operationId: updateTaskProgress
+      summary: Set a task's progress
+      description: Progress goes from 0 (not started) to 100. A task at 100 is completed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskProgressRequest"
+      responses:
+        "200":
+          description: Progress updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+        "400":
+          $ref: "#/components/responses/InvalidData"
+        "404":
+          $ref: "#/components/responses/TaskNotFound"
+
+components:
+  parameters:
+    ProjectIdInPath:
+      name: projectId
+      in: path
+      required: true
+      description: Project id
+      schema:
+        type: integer
+        format: int32
+        example: 1
+    UseCaseId:
+      name: id
+      in: path
+      required: true
+      description: Use case id
+      schema:
+        type: integer
+        format: int32
+        example: 1
+    UseCaseIdInPath:
+      name: useCaseId
+      in: path
+      required: true
+      description: Use case id
+      schema:
+        type: integer
+        format: int32
+        example: 1
+    TaskId:
+      name: id
+      in: path
+      required: true
+      description: Task id
+      schema:
+        type: integer
+        format: int32
+        example: 1
+    ProjectId:
+      name: id
+      in: path
+      required: true
+      description: Project id
+      schema:
+        type: integer
+        format: int32
+        example: 1
+
+  responses:
+    InvalidData:
+      description: Invalid request data
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    UseCaseNotFound:
+      description: Use case not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    TaskNotFound:
+      description: Task not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    InvalidProject:
+      description: Invalid project data
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    ProjectNotFound:
+      description: Project not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    CreateProjectRequest:
+      type: object
+      description: Data sent when creating a project
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          description: Project name. Surrounding spaces are removed.
+          example: Billing
+        appetiteWeeks:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 52
+          description: Appetite in whole weeks. Defaults to 6 when omitted.
+          example: 6
+
+    UpdateProjectRequest:
+      type: object
+      description: Data sent when replacing a project
+      required: [name, appetiteWeeks]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          description: Project name. Surrounding spaces are removed.
+          example: Billing
+        appetiteWeeks:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 52
+          description: Appetite in whole weeks.
+          example: 6
+
+    ProjectResponse:
+      type: object
+      description: A stored project
+      required: [id, name, appetiteWeeks, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int32
+          example: 1
+        name:
+          type: string
+          example: Billing
+        appetiteWeeks:
+          type: integer
+          format: int32
+          description: Appetite in whole weeks. Partial weeks stored in the database are rounded up.
+          example: 6
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    UseCaseRequest:
+      type: object
+      description: Data sent when creating or replacing a use case. Text values are trimmed and cannot be blank.
+      required: [name, actors, scope, level, flowPreconditions, flowPostconditions, flowBriefCourseAction, effortTimeHours]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          example: Pay an invoice
+        actors:
+          type: string
+          example: Customer, billing system
+        scope:
+          type: string
+          example: Billing module
+        level:
+          type: string
+          maxLength: 50
+          description: Goal level of the use case
+          example: User goal
+        flowPreconditions:
+          type: string
+          example: The customer has an open invoice
+        flowPostconditions:
+          type: string
+          example: The invoice is marked as paid
+        flowBriefCourseAction:
+          type: string
+          example: The customer picks an invoice and pays it
+        effortTimeHours:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Estimated effort in hours
+          example: 16
+
+    UseCaseResponse:
+      type: object
+      description: A stored use case
+      required: [id, projectId, name, actors, scope, level, flowPreconditions, flowPostconditions, flowBriefCourseAction, effortTimeHours, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int32
+          example: 1
+        projectId:
+          type: integer
+          format: int32
+          example: 1
+        name:
+          type: string
+        actors:
+          type: string
+        scope:
+          type: string
+        level:
+          type: string
+        flowPreconditions:
+          type: string
+        flowPostconditions:
+          type: string
+        flowBriefCourseAction:
+          type: string
+        effortTimeHours:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    TaskRequest:
+      type: object
+      description: Data sent when creating or replacing a task. Blank text values are stored as empty.
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          example: Add the payment form
+        description:
+          type: string
+          example: Form with card and amount fields
+        assignedTo:
+          type: string
+          maxLength: 100
+          example: Ana
+
+    TaskProgressRequest:
+      type: object
+      description: Data sent when setting a task's progress
+      required: [progress]
+      properties:
+        progress:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          description: How far along the task is. 100 means completed.
+          example: 40
+
+    TaskResponse:
+      type: object
+      description: A stored task
+      required: [id, useCaseId, name, progress, color, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int32
+          example: 1
+        useCaseId:
+          type: integer
+          format: int32
+          example: 1
+        name:
+          type: string
+        progress:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          description: How far along the task is. 100 means completed.
+          example: 40
+        color:
+          type: string
+          pattern: '^#[0-9a-fA-F]{6}$'
+          description: Colour picked at random when the task was created, as #rrggbb.
+          example: "#3987e5"
+        description:
+          type: string
+          nullable: true
+        assignedTo:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      description: Error returned when a request cannot be completed
+      required: [message]
+      properties:
+        message:
+          type: string
+          description: What went wrong
+          example: Project 42 not found
