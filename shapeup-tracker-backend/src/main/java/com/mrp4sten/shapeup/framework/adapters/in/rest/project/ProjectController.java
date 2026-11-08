@@ -1,0 +1,56 @@
+package com.mrp4sten.shapeup.framework.adapters.in.rest.project;
+
+import com.mrp4sten.shapeup.application.ports.in.ProjectUseCase;
+import com.mrp4sten.shapeup.domain.model.Project;
+import com.mrp4sten.shapeup.framework.adapters.in.rest.RequestBodies;
+import com.mrp4sten.shapeup.framework.adapters.in.rest.api.ProjectsApi;
+import com.mrp4sten.shapeup.framework.adapters.in.rest.mapper.ProjectRestMapper;
+import com.mrp4sten.shapeup.framework.adapters.in.rest.model.CreateProjectRequest;
+import com.mrp4sten.shapeup.framework.adapters.in.rest.model.UpdateProjectRequest;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriInfo;
+import lombok.RequiredArgsConstructor;
+
+/** Implements the contract generated from src/main/openapi/openapi.yaml. */
+@RequiredArgsConstructor
+public class ProjectController implements ProjectsApi {
+
+    private final ProjectUseCase projects;
+
+    @Context
+    UriInfo uriInfo;
+
+    @Override
+    public Response createProject(CreateProjectRequest request) {
+        RequestBodies.require(request);
+        Project created = projects.create(request.getName(), request.getAppetiteWeeks());
+        return Response
+                .created(uriInfo.getAbsolutePathBuilder().path(created.getId().toString()).build())
+                .entity(ProjectRestMapper.toResponse(created))
+                .build();
+    }
+
+    @Override
+    public Response listProjects() {
+        return Response.ok(projects.getAll().stream().map(ProjectRestMapper::toResponse).toList()).build();
+    }
+
+    @Override
+    public Response getProject(Integer id) {
+        return Response.ok(ProjectRestMapper.toResponse(projects.getById(id))).build();
+    }
+
+    @Override
+    public Response updateProject(Integer id, UpdateProjectRequest request) {
+        RequestBodies.require(request);
+        return Response.ok(ProjectRestMapper.toResponse(
+                projects.update(id, request.getName(), request.getAppetiteWeeks()))).build();
+    }
+
+    @Override
+    public Response deleteProject(Integer id) {
+        projects.delete(id);
+        return Response.noContent().build();
+    }
+}
