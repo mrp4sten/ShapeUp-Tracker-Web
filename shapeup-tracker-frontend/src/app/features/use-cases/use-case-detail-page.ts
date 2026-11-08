@@ -1,0 +1,243 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { Observable, forkJoin } from 'rxjs';
+import { errorMessage } from '../../core/api/error-message';
+import { TasksApi } from '../../core/api/tasks.api';
+import { UseCasesApi } from '../../core/api/use-cases.api';
+import { Task, TaskInput, averageProgress, isCompleted } from '../../core/models/task';
+import { UseCase, UseCaseInput } from '../../core/models/use-case';
+import { Alert } from '../../shared/alert';
+import { ProgressBar } from '../../shared/progress-bar';
+import { TaskHill } from '../../shared/task-hill';
+import { TaskForm } from '../tasks/task-form';
+import { UseCaseForm } from './use-case-form';
+
+@Component({
+  selector: 'app-use-case-detail-page',
+  imports: [RouterLink, NgTemplateOutlet, Alert, UseCaseForm, TaskForm, TaskHill, ProgressBar],
+  template: `
+    @if (useCase(); as u) {
+      <a class="text-sm text-accent hover:underline" [routerLink]="['/projects', u.projectId]">← Project</a>
+    } @else {
+      <a class="text-sm text-accent hover:underline" routerLink="/projects">← Projects</a>
+    }
+
+    @if (error(); as message) {
+      <div class="my-4"><app-alert [message]="message" /></div>
+    }
+
+    @if (useCase(); as u) {
+      @if (editing()) {
+        <div class="card my-4">
+          <app-use-case-form [initial]="u" [busy]="saving()" (saved)="saveUseCase($event)" (cancelled)="editing.set(false)" />
+        </div>
+      } @else {
+        <header class="mb-6 mt-2 flex items-start justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-semibold">{{ u.name }}</h1>
+            <p class="text-sm muted">{{ u.level }} · {{ u.scope }} · {{ u.effortTimeHours }} h</p>
+          </div>
+          <div class="flex gap-2">
+            <button class="btn-secondary" type="button" (click)="editing.set(true)">Edit</button>
+            <button class="btn-danger" type="button" (click)="removeUseCase(u)">Delete</button>
+          </div>
+        </header>
+
+        <dl class="card mb-8 grid gap-4 text-sm sm:grid-cols-2">
+          <div><dt class="font-medium">Actors</dt><dd class="text-ink-2">{{ u.actors }}</dd></div>
+          <div><dt class="font-medium">Preconditions</dt><dd class="text-ink-2">{{ u.flowPreconditions }}</dd></div>
+          <div><dt class="font-medium">Postconditions</dt><dd class="text-ink-2">{{ u.flowPostconditions }}</dd></div>
+          <div><dt class="font-medium">Course of action</dt><dd class="text-ink-2">{{ u.flowBriefCourseAction }}</dd></div>
+        </dl>
+      }
+
+      <section class="card mb-6">
+        <div class="mb-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
+          <div>
+            <p class="mb-1 text-sm font-medium">Use case progress</p>
+            <app-progress-bar [value]="overall()" label="Use case progress" />
+          </div>
+          <p class="muted text-sm">{{ completed().length }} of {{ tasks().length }} tasks completed</p>
+        </div>
+        <h2 class="mb-2 text-lg font-semibold">Hill chart</h2>
+        <app-task-hill [tasks]="tasks()" [groups]="groups()" (taskUpdated)="replaceTask($event)" (failed)="error.set($event)" />
+      </section>
+
+      <section>
+        <h2 class="mb-3 text-lg font-semibold">Tasks</h2>
+        <div class="grid gap-6 md:grid-cols-3">
+          <div class="space-y-6 md:col-span-2">
+            <div>
+              <h3 class="mb-2 text-sm font-medium uppercase tracking-wide text-ink-2">In progress ({{ pending().length }})</h3>
+              @if (pending().length === 0) {
+                <p class="card muted">{{ tasks().length === 0 ? 'No tasks yet.' : 'Nothing left to do. 🎉' }}</p>
+              } @else {
+                <ul class="space-y-2">
+                  @for (task of pending(); track task.id) {
+                    <li class="card"><ng-container *ngTemplateOutlet="taskCard; context: { $implicit: task }" /></li>
+                  }
+                </ul>
+              }
+            </div>
+
+            @if (completed().length > 0) {
+              <div>
+                <h3 class="mb-2 text-sm font-medium uppercase tracking-wide text-ink-2">Completed ({{ completed().length }})</h3>
+                <ul class="space-y-2">
+                  @for (task of completed(); track task.id) {
+                    <li class="card opacity-75"><ng-container *ngTemplateOutlet="taskCard; context: { $implicit: task }" /></li>
+                  }
+                </ul>
+              </div>
+            }
+          </div>
+          <div class="card h-fit">
+            <h3 class="mb-3 font-semibold">New task</h3>
+            <app-task-form #newTask [busy]="saving()" (saved)="addTask($event)" />
+          </div>
+        </div>
+      </section>
+
+      <ng-template #taskCard let-task>
+        @if (editingTaskId() === task.id) {
+          <app-task-form [initial]="task" [busy]="saving()" (saved)="saveTask(task, $event)" (cancelled)="editingTaskId.set(null)" />
+        } @else {
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="flex items-center gap-2 font-medium">
+                <span class="size-3 shrink-0 rounded-full" [style.background]="task.color" aria-hidden="true"></span>
+                <span [class.line-through]="isDone(task)">{{ task.name }}</span>
+                @if (isDone(task)) { <span class="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-normal text-ink-2">✓ Completed</span> }
+              </p>
+              @if (task.description) { <p class="text-sm text-ink-2">{{ task.description }}</p> }
+              @if (task.assignedTo) { <p class="muted text-xs">Assigned to {{ task.assignedTo }}</p> }
+            </div>
+            <div class="flex shrink-0 gap-1">
+              <button class="btn-secondary" type="button" (click)="editingTaskId.set(task.id)">Edit</button>
+              <button class="btn-danger" type="button" (click)="removeTask(task)">Delete</button>
+            </div>
+          </div>
+          <div class="mt-3 space-y-2">
+            <app-progress-bar [value]="task.progress" [color]="task.color" [label]="'Progress of ' + task.name" />
+            <input
+              type="range" min="0" max="100" step="5"
+              class="w-full accent-accent"
+              [value]="task.progress"
+              [attr.aria-label]="'Set progress of ' + task.name"
+              (change)="setProgress(task, $event)"
+            />
+          </div>
+        }
+      </ng-template>
+    } @else if (loading()) {
+      <p class="mt-4 muted">Loading…</p>
+    }
+  `,
+})
+export class UseCaseDetailPage implements OnInit {
+  /** Bound from the route parameter. */
+  readonly id = input.required<string>();
+
+  private readonly useCases = inject(UseCasesApi);
+  private readonly taskApi = inject(TasksApi);
+  private readonly router = inject(Router);
+  private readonly newTaskForm = viewChild('newTask', { read: TaskForm });
+
+  protected readonly useCase = signal<UseCase | null>(null);
+  protected readonly tasks = signal<Task[]>([]);
+  protected readonly pending = computed(() => this.tasks().filter((t) => !isCompleted(t)));
+  protected readonly completed = computed(() => this.tasks().filter(isCompleted));
+  protected readonly overall = computed(() => averageProgress(this.tasks()));
+  protected readonly isDone = isCompleted;
+  protected readonly groups = computed(() => {
+    const u = this.useCase();
+    return u ? { [u.id]: u.name } : {};
+  });
+  protected readonly loading = signal(true);
+  protected readonly saving = signal(false);
+  protected readonly editing = signal(false);
+  protected readonly editingTaskId = signal<number | null>(null);
+  protected readonly error = signal<string | null>(null);
+
+  ngOnInit() {
+    const id = Number(this.id());
+    forkJoin({ useCase: this.useCases.get(id), tasks: this.taskApi.listByUseCase(id) }).subscribe({
+      next: ({ useCase, tasks }) => {
+        this.useCase.set(useCase);
+        this.tasks.set(tasks);
+        this.loading.set(false);
+      },
+      error: (e) => {
+        this.error.set(errorMessage(e));
+        this.loading.set(false);
+      },
+    });
+  }
+
+  protected saveUseCase(input: UseCaseInput) {
+    this.run(this.useCases.update(this.useCase()!.id, input), (updated) => {
+      this.useCase.set(updated);
+      this.editing.set(false);
+    });
+  }
+
+  protected removeUseCase(useCase: UseCase) {
+    if (!confirm(`Delete "${useCase.name}" and its tasks?`)) {
+      return;
+    }
+    this.run(this.useCases.delete(useCase.id), () => this.router.navigate(['/projects', useCase.projectId]));
+  }
+
+  protected addTask(input: TaskInput) {
+    this.run(this.taskApi.create(this.useCase()!.id, input), (created) => {
+      this.tasks.update((all) => [...all, created]);
+      this.newTaskForm()?.reset();
+    });
+  }
+
+  protected saveTask(task: Task, input: TaskInput) {
+    this.run(this.taskApi.update(task.id, input), (updated) => {
+      this.tasks.update((all) => all.map((t) => (t.id === updated.id ? updated : t)));
+      this.editingTaskId.set(null);
+    });
+  }
+
+  protected replaceTask(updated: Task) {
+    this.tasks.update((all) => all.map((t) => (t.id === updated.id ? updated : t)));
+  }
+
+  protected setProgress(task: Task, event: Event) {
+    const input = event.target as HTMLInputElement;
+    this.error.set(null);
+    this.taskApi.updateProgress(task.id, Number(input.value)).subscribe({
+      next: (updated) => this.replaceTask(updated),
+      error: (e) => {
+        input.value = String(task.progress);
+        this.error.set(errorMessage(e));
+      },
+    });
+  }
+
+  protected removeTask(task: Task) {
+    if (!confirm(`Delete task "${task.name}"?`)) {
+      return;
+    }
+    this.run(this.taskApi.delete(task.id), () => this.tasks.update((all) => all.filter((t) => t.id !== task.id)));
+  }
+
+  private run<T>(request: Observable<T>, onSuccess: (value: T) => void) {
+    this.saving.set(true);
+    this.error.set(null);
+    request.subscribe({
+      next: (value) => {
+        onSuccess(value);
+        this.saving.set(false);
+      },
+      error: (e) => {
+        this.error.set(errorMessage(e));
+        this.saving.set(false);
+      },
+    });
+  }
+}

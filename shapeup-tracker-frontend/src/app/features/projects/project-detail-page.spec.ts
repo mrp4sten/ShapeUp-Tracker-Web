@@ -1,0 +1,119 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { vi } from 'vitest';
+import { ProjectsApi } from '../../core/api/projects.api';
+import { TasksApi } from '../../core/api/tasks.api';
+import { UseCasesApi } from '../../core/api/use-cases.api';
+import {
+  InMemoryProjectsApi,
+  InMemoryTasksApi,
+  InMemoryUseCasesApi,
+  apiError,
+  sampleUseCaseInput,
+} from '../../core/testing/in-memory-apis';
+import { ProjectDetailPage } from './project-detail-page';
+
+describe('ProjectDetailPage', () => {
+  let projects: InMemoryProjectsApi;
+  let useCases: InMemoryUseCasesApi;
+  let fixture: ComponentFixture<ProjectDetailPage>;
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  async function render(id = '1') {
+    fixture = TestBed.createComponent(ProjectDetailPage);
+    fixture.componentRef.setInput('id', id);
+    await fixture.whenStable();
+  }
+
+  beforeEach(() => {
+    projects = new InMemoryProjectsApi();
+    useCases = new InMemoryUseCasesApi();
+    projects.create({ name: 'Billing', appetiteWeeks: 6 }).subscribe();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: ProjectsApi, useValue: projects },
+        { provide: UseCasesApi, useValue: useCases },
+        { provide: TasksApi, useValue: new InMemoryTasksApi() },
+      ],
+    });
+  });
+
+  it('shows the project with its use cases and total effort', async () => {
+    useCases.create(1, sampleUseCaseInput).subscribe();
+    useCases.create(1, { ...sampleUseCaseInput, name: 'Refund', effortTimeHours: 4 }).subscribe();
+    await render();
+
+    expect(el().textContent).toContain('Billing');
+    expect(el().textContent).toContain('Pay an invoice');
+    expect(el().textContent).toContain('Refund');
+    expect(el().textContent).toContain('20 h estimated');
+  });
+
+  it('shows the error when the project does not exist', async () => {
+    projects.failNext = apiError('Project 9 not found', 404);
+    await render('9');
+
+    expect(el().querySelector('[role=alert]')?.textContent).toContain('Project 9 not found');
+  });
+
+  it('edits the project in place', async () => {
+    await render();
+    [...el().querySelectorAll('button')].find((b) => b.textContent === 'Edit')!.click();
+    await fixture.whenStable();
+
+    const name = el().querySelector<HTMLInputElement>('[formControlName=name]')!;
+    expect(name.value).toBe('Billing');
+    name.value = 'Invoicing';
+    name.dispatchEvent(new Event('input'));
+    el().querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    expect(projects.projects[0].name).toBe('Invoicing');
+    expect(el().querySelector('h1')?.textContent).toContain('Invoicing');
+  });
+
+  it('adds a use case', async () => {
+    await render();
+    [...el().querySelectorAll('button')].find((b) => b.textContent === 'Add use case')!.click();
+    await fixture.whenStable();
+
+    for (const [control, value] of Object.entries({ ...sampleUseCaseInput, effortTimeHours: '8' })) {
+      const field = el().querySelector<HTMLInputElement>(`[formControlName=${control}]`)!;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+    }
+    el().querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    expect(useCases.useCases).toHaveLength(1);
+    expect(useCases.useCases[0]).toMatchObject({ projectId: 1, name: 'Pay an invoice', effortTimeHours: 8 });
+    expect(el().textContent).toContain('Pay an invoice');
+  });
+
+  it('deletes the project and goes back to the list', async () => {
+    await render();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    [...el().querySelectorAll('button')].find((b) => b.textContent === 'Delete')!.click();
+    await fixture.whenStable();
+
+    expect(projects.projects).toHaveLength(0);
+    expect(navigate).toHaveBeenCalledWith(['/projects']);
+  });
+
+  it('summarises task progress for the project and each use case', async () => {
+    useCases.create(1, sampleUseCaseInput).subscribe(); // id 1 in the use case double
+    const tasks = TestBed.inject(TasksApi) as InMemoryTasksApi;
+    tasks.create(1, { name: 'A' }).subscribe();
+    tasks.create(1, { name: 'B' }).subscribe();
+    tasks.updateProgress(tasks.tasks[0].id, 100).subscribe();
+    await render();
+
+    expect(el().textContent).toContain('1 / 2');
+    expect(el().textContent).toContain('50%');
+    expect(el().textContent).toContain('1 of 2 tasks completed');
+    expect(el().querySelectorAll('[role=slider]').length).toBe(2);
+  });
+});

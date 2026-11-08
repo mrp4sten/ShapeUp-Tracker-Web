@@ -1,0 +1,28 @@
+export interface TaskInput {
+  name: string;
+  description?: string | null;
+  assignedTo?: string | null;
+}
+
+export interface Task {
+  id: number;
+  useCaseId: number;
+  name: string;
+  description: string | null;
+  assignedTo: string | null;
+  /** 0–100. At 100 the task is completed. */
+  progress: number;
+  /** Random colour picked by the backend when the task was created (#rrggbb). */
+  color: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const TASK_LIMITS = { nameMax: 100, assignedToMax: 100, progressMin: 0, progressMax: 100 } as const;
+
+export const isCompleted = (task: Task) => task.progress >= TASK_LIMITS.progressMax;
+
+/** Mean progress of the given tasks, rounded; 0 when there are none. */
+export function averageProgress(tasks: Task[]): number {
+  return tasks.length === 0 ? 0 : Math.round(tasks.reduce((sum, t) => sum + t.progress, 0) / tasks.length);
+}

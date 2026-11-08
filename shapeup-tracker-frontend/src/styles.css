@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+/* Dark theme tokens. Surfaces and ink are neutral; indigo is the single accent. */
+@theme {
+  --color-bg: #121211;
+  --color-surface: #1a1a19;
+  --color-surface-2: #232321;
+  --color-line: #33332f;
+  --color-ink: #f0efec;
+  --color-ink-2: #c3c2b7;
+  --color-ink-3: #8f8e85;
+  --color-accent: #7c8cf8;
+  --color-accent-strong: #5b6cf0;
+  --color-danger: #ec7a7a;
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+}
+body {
+  @apply bg-bg font-sans text-ink antialiased;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition
+    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
+    disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-accent-strong text-white hover:bg-accent;
+}
+@utility btn-secondary {
+  @apply btn border border-line bg-surface-2 text-ink-2 hover:text-ink hover:border-ink-3;
+}
+@utility btn-danger {
+  @apply btn text-danger hover:bg-danger/10;
+}
+@utility card {
+  @apply rounded-xl border border-line bg-surface p-4;
+}
+@utility tile {
+  @apply card flex flex-col gap-1;
+}
+@utility label {
+  @apply mb-1 block text-sm font-medium text-ink-2;
+}
+@utility input {
+  @apply block w-full rounded-md border border-line bg-bg px-3 py-1.5 text-sm text-ink placeholder:text-ink-3
+    focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent;
+}
+@utility field-error {
+  @apply mt-1 text-xs text-danger;
+}
+@utility muted {
+  @apply text-ink-3;
+}

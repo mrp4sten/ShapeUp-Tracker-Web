@@ -1,0 +1,199 @@
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { Observable, forkJoin, of } from 'rxjs';
+import { errorMessage } from '../../core/api/error-message';
+import { ProjectsApi } from '../../core/api/projects.api';
+import { TasksApi } from '../../core/api/tasks.api';
+import { UseCasesApi } from '../../core/api/use-cases.api';
+import { Project, ProjectInput } from '../../core/models/project';
+import { Task, averageProgress, isCompleted } from '../../core/models/task';
+import { UseCase, UseCaseInput } from '../../core/models/use-case';
+import { Alert } from '../../shared/alert';
+import { ProgressBar } from '../../shared/progress-bar';
+import { TaskHill } from '../../shared/task-hill';
+import { UseCaseForm } from '../use-cases/use-case-form';
+import { ProjectForm } from './project-form';
+
+@Component({
+  selector: 'app-project-detail-page',
+  imports: [RouterLink, Alert, ProjectForm, UseCaseForm, TaskHill, ProgressBar],
+  template: `
+    <a class="text-sm text-accent hover:underline" routerLink="/projects">← Projects</a>
+
+    @if (error(); as message) {
+      <div class="my-4"><app-alert [message]="message" /></div>
+    }
+
+    @if (project(); as p) {
+      <header class="mb-6 mt-2 flex items-start justify-between gap-4">
+        @if (editing()) {
+          <div class="card w-full max-w-md">
+            <app-project-form [initial]="p" [busy]="saving()" (saved)="saveProject($event)" (cancelled)="editing.set(false)" />
+          </div>
+        } @else {
+          <div>
+            <h1 class="text-2xl font-semibold">{{ p.name }}</h1>
+            <p class="muted text-sm">
+              Appetite {{ p.appetiteWeeks }} {{ p.appetiteWeeks === 1 ? 'week' : 'weeks' }} · {{ totalHours() }} h estimated
+            </p>
+          </div>
+          <div class="flex gap-2">
+            <button class="btn-secondary" type="button" (click)="editing.set(true)">Edit</button>
+            <button class="btn-danger" type="button" (click)="removeProject(p)">Delete</button>
+          </div>
+        }
+      </header>
+
+      <div class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div class="tile"><span class="muted text-xs uppercase tracking-wide">Appetite</span><span class="text-2xl font-semibold">{{ p.appetiteWeeks }} <span class="muted text-sm font-normal">wk</span></span></div>
+        <div class="tile"><span class="muted text-xs uppercase tracking-wide">Use cases</span><span class="text-2xl font-semibold">{{ useCases().length }}</span></div>
+        <div class="tile"><span class="muted text-xs uppercase tracking-wide">Tasks done</span><span class="text-2xl font-semibold">{{ completedCount() }} <span class="muted text-sm font-normal">/ {{ tasks().length }}</span></span></div>
+        <div class="tile">
+          <span class="muted text-xs uppercase tracking-wide">Progress</span>
+          <span class="text-2xl font-semibold">{{ overall() }}%</span>
+          <app-progress-bar [value]="overall()" label="Project progress" [showValue]="false" />
+        </div>
+      </div>
+
+      <section class="card mb-6">
+        <h2 class="mb-2 text-lg font-semibold">Hill chart</h2>
+        <app-task-hill [tasks]="tasks()" [groups]="useCaseNames()" (taskUpdated)="replaceTask($event)" (failed)="error.set($event)" />
+      </section>
+
+      <section>
+        <div class="mb-3 flex items-center justify-between">
+          <h2 class="text-lg font-semibold">Use cases</h2>
+          @if (!adding()) {
+            <button class="btn-primary" type="button" (click)="adding.set(true)">Add use case</button>
+          }
+        </div>
+
+        @if (adding()) {
+          <div class="card mb-4">
+            <app-use-case-form [busy]="saving()" (saved)="addUseCase($event)" (cancelled)="adding.set(false)" />
+          </div>
+        }
+
+        @if (useCases().length === 0) {
+          <p class="card muted">No use cases yet.</p>
+        } @else {
+          <ul class="grid gap-3 md:grid-cols-2">
+            @for (useCase of useCases(); track useCase.id) {
+              <li class="card space-y-2 transition hover:border-ink-3">
+                <div class="flex items-center justify-between gap-3">
+                  <a class="font-medium text-accent hover:underline" [routerLink]="['/use-cases', useCase.id]">{{ useCase.name }}</a>
+                  <span class="muted shrink-0 text-sm">{{ useCase.level }} · {{ useCase.effortTimeHours }} h</span>
+                </div>
+                <app-progress-bar [value]="progressOf(useCase.id)" [label]="'Progress of ' + useCase.name" />
+                <p class="muted text-xs">{{ doneIn(useCase.id) }} of {{ tasksOf(useCase.id).length }} tasks completed</p>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    } @else if (loading()) {
+      <p class="muted mt-4">Loading…</p>
+    }
+  `,
+})
+export class ProjectDetailPage implements OnInit {
+  /** Bound from the route parameter. */
+  readonly id = input.required<string>();
+
+  private readonly projects = inject(ProjectsApi);
+  private readonly useCaseApi = inject(UseCasesApi);
+  private readonly taskApi = inject(TasksApi);
+  private readonly router = inject(Router);
+
+  protected readonly project = signal<Project | null>(null);
+  protected readonly useCases = signal<UseCase[]>([]);
+  protected readonly tasks = signal<Task[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly saving = signal(false);
+  protected readonly editing = signal(false);
+  protected readonly adding = signal(false);
+  protected readonly error = signal<string | null>(null);
+
+  protected readonly useCaseNames = computed(() => Object.fromEntries(this.useCases().map((u) => [u.id, u.name])));
+
+  protected readonly completedCount = computed(() => this.tasks().filter(isCompleted).length);
+  protected readonly overall = computed(() => averageProgress(this.tasks()));
+
+  protected tasksOf(useCaseId: number) {
+    return this.tasks().filter((t) => t.useCaseId === useCaseId);
+  }
+  protected progressOf(useCaseId: number) {
+    return averageProgress(this.tasksOf(useCaseId));
+  }
+  protected doneIn(useCaseId: number) {
+    return this.tasksOf(useCaseId).filter(isCompleted).length;
+  }
+  protected replaceTask(updated: Task) {
+    this.tasks.update((all) => all.map((t) => (t.id === updated.id ? updated : t)));
+  }
+
+  protected totalHours() {
+    return this.useCases().reduce((sum, u) => sum + u.effortTimeHours, 0);
+  }
+
+  ngOnInit() {
+    const id = Number(this.id());
+    forkJoin({ project: this.projects.get(id), useCases: this.useCaseApi.listByProject(id) }).subscribe({
+      next: ({ project, useCases }) => {
+        this.project.set(project);
+        this.useCases.set(useCases);
+        this.loading.set(false);
+        this.loadTasks(useCases);
+      },
+      error: (e) => {
+        this.error.set(errorMessage(e));
+        this.loading.set(false);
+      },
+    });
+  }
+
+  /** The hill chart is secondary: if tasks fail to load, the rest of the page still works. */
+  private loadTasks(useCases: UseCase[]) {
+    const requests = useCases.map((u) => this.taskApi.listByUseCase(u.id));
+    (requests.length ? forkJoin(requests) : of([] as Task[][])).subscribe({
+      next: (lists) => this.tasks.set(lists.flat()),
+      error: (e) => this.error.set(errorMessage(e)),
+    });
+  }
+
+  protected saveProject(input: ProjectInput) {
+    this.run(this.projects.update(this.project()!.id, input), (updated) => {
+      this.project.set(updated);
+      this.editing.set(false);
+    });
+  }
+
+  protected addUseCase(input: UseCaseInput) {
+    this.run(this.useCaseApi.create(this.project()!.id, input), (created) => {
+      this.useCases.update((all) => [...all, created]);
+      this.adding.set(false);
+    });
+  }
+
+  protected removeProject(project: Project) {
+    if (!confirm(`Delete "${project.name}" and everything inside it?`)) {
+      return;
+    }
+    this.run(this.projects.delete(project.id), () => this.router.navigate(['/projects']));
+  }
+
+  private run<T>(request: Observable<T>, onSuccess: (value: T) => void) {
+    this.saving.set(true);
+    this.error.set(null);
+    request.subscribe({
+      next: (value) => {
+        onSuccess(value);
+        this.saving.set(false);
+      },
+      error: (e) => {
+        this.error.set(errorMessage(e));
+        this.saving.set(false);
+      },
+    });
+  }
+}
