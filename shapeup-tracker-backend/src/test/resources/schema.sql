@@ -3,6 +3,8 @@ CREATE SCHEMA IF NOT EXISTS objects;
 
 CREATE TABLE objects.projects (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    -- Keycloak user id (the token's `sub`). Users live in Keycloak, not in this database.
+    owner_id VARCHAR(64) NOT NULL,
     name VARCHAR(100) NOT NULL,
     appetite INTERVAL NOT NULL DEFAULT INTERVAL '6 weeks',
 
@@ -68,5 +70,6 @@ CREATE TABLE objects.tasks (
         CHECK (color ~ '^#[0-9a-fA-F]{6}$')
 );
 
+CREATE INDEX idx_projects_owner_id ON objects.projects (owner_id);
 CREATE INDEX idx_use_cases_project_id ON objects.use_cases (project_id);
 CREATE INDEX idx_tasks_use_case_id ON objects.tasks (use_case_id);

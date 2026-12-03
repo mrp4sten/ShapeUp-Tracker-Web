@@ -25,6 +25,9 @@ public class ProjectPersistenceAdapter implements ProjectRepositoryPort {
                 : repository.findByIdOptional(project.getId())
                         .orElseThrow(() -> new ProjectNotFoundException(project.getId()));
 
+        if (project.getId() == null) {
+            entity.setOwnerId(project.getOwnerId());
+        }
         entity.setName(project.getName());
         entity.setAppetite(Duration.ofDays(project.getAppetiteWeeks() * 7L));
 
@@ -42,8 +45,8 @@ public class ProjectPersistenceAdapter implements ProjectRepositoryPort {
     }
 
     @Override
-    public List<Project> findAll() {
-        return repository.listAll(Sort.by("id")).stream().map(ProjectPersistenceAdapter::toDomain).toList();
+    public List<Project> findAllByOwnerId(String ownerId) {
+        return repository.list("ownerId", Sort.by("id"), ownerId).stream().map(ProjectPersistenceAdapter::toDomain).toList();
     }
 
     @Override
@@ -54,6 +57,7 @@ public class ProjectPersistenceAdapter implements ProjectRepositoryPort {
     private static Project toDomain(ProjectEntity entity) {
         return Project.restore(
                 entity.getId(),
+                entity.getOwnerId(),
                 entity.getName(),
                 toWeeks(entity.getAppetite()),
                 entity.getCreatedAt(),

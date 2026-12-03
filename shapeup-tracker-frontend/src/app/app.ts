@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { Auth } from './core/auth/auth';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 @Component({
@@ -20,6 +21,10 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
             class="rounded-md px-3 py-2 text-sm font-medium text-ink-2 hover:text-ink"
             >Dashboard</a
           >
+          <div class="flex items-center gap-3 border-l border-line pl-4 text-sm lg:mt-auto lg:border-t lg:border-l-0 lg:pt-4 lg:pl-3">
+            <span class="min-w-0 flex-1 truncate text-ink-2" data-testid="user-name">{{ auth.user.name }}</span>
+            <button type="button" class="text-ink-2 hover:text-ink" (click)="auth.logout()">Sign out</button>
+          </div>
         </nav>
       </aside>
       <main class="mx-auto w-full max-w-6xl px-4 py-6 lg:px-8">
@@ -28,4 +33,6 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
     </div>
   `,
 })
-export class App {}
+export class App {
+  protected readonly auth = inject(Auth);
+}

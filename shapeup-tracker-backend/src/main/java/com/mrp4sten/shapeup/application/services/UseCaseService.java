@@ -1,7 +1,6 @@
 package com.mrp4sten.shapeup.application.services;
 
 import com.mrp4sten.shapeup.application.ports.in.UseCaseUseCase;
-import com.mrp4sten.shapeup.application.ports.out.ProjectRepositoryPort;
 import com.mrp4sten.shapeup.application.ports.out.UseCaseRepositoryPort;
 import com.mrp4sten.shapeup.domain.exception.ProjectNotFoundException;
 import com.mrp4sten.shapeup.domain.exception.UseCaseNotFoundException;
@@ -16,7 +15,7 @@ import lombok.RequiredArgsConstructor;
 public class UseCaseService implements UseCaseUseCase {
 
     private final UseCaseRepositoryPort repository;
-    private final ProjectRepositoryPort projects;
+    private final Ownership ownership;
 
     @Override
     @Transactional
@@ -27,7 +26,9 @@ public class UseCaseService implements UseCaseUseCase {
 
     @Override
     public UseCase getById(Integer id) {
-        return repository.findById(id).orElseThrow(() -> new UseCaseNotFoundException(id));
+        return repository.findById(id)
+                .filter(useCase -> ownership.ownsProject(useCase.getProjectId()))
+                .orElseThrow(() -> new UseCaseNotFoundException(id));
     }
 
     @Override
@@ -47,13 +48,12 @@ public class UseCaseService implements UseCaseUseCase {
     @Override
     @Transactional
     public void delete(Integer id) {
-        if (!repository.deleteById(id)) {
-            throw new UseCaseNotFoundException(id);
-        }
+        getById(id);
+        repository.deleteById(id);
     }
 
     private void requireProject(Integer projectId) {
-        if (projects.findById(projectId).isEmpty()) {
+        if (!ownership.ownsProject(projectId)) {
             throw new ProjectNotFoundException(projectId);
         }
     }

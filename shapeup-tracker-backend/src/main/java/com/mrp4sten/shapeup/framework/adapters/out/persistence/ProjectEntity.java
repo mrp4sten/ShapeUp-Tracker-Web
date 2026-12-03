@@ -25,6 +25,9 @@ public class ProjectEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
+    @Column(name = "owner_id", nullable = false, updatable = false, length = 64)
+    private String ownerId;
+
     @Column(nullable = false, length = 100)
     private String name;
 

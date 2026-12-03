@@ -1,7 +1,10 @@
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { routes } from './app.routes';
+import { Auth, KeycloakAuth } from './core/auth/auth';
+import { DEFAULT_AUTH_CONFIG } from './core/auth/auth-config';
+import { authInterceptor } from './core/auth/auth.interceptor';
 import { DEFAULT_API_BASE_URL } from './core/api/api-config';
 import { API_BASE_URL } from './core/api/api-base-url';
 import { HttpProjectsApi, ProjectsApi } from './core/api/projects.api';
@@ -12,7 +15,10 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
-    provideHttpClient(),
+    provideHttpClient(withInterceptors([authInterceptor])),
+    { provide: Auth, useFactory: () => new KeycloakAuth(DEFAULT_AUTH_CONFIG) },
+    // The app does not start until the user is signed in
+    provideAppInitializer(() => inject(Auth).init()),
     { provide: API_BASE_URL, useValue: DEFAULT_API_BASE_URL },
     // Each abstraction is bound to its HTTP adapter in exactly one place
     { provide: ProjectsApi, useClass: HttpProjectsApi },

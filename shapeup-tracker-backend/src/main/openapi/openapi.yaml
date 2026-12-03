@@ -12,13 +12,16 @@ tags:
   - name: Tasks
     description: Manage the tasks that make up a use case
 
+security:
+  - bearerAuth: []
+
 paths:
   /projects:
     get:
       tags: [Projects]
       operationId: listProjects
-      summary: List all projects
-      description: Returns every project, ordered by id.
+      summary: List your projects
+      description: Returns the projects of the authenticated user, ordered by id.
       responses:
         "200":
           description: All projects
@@ -321,6 +324,14 @@ paths:
           $ref: "#/components/responses/TaskNotFound"
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        Access token issued by Keycloak (realm `shapeup`). Every call needs it. Each project belongs to the
+        user in the token; other users' projects, use cases and tasks answer 404.
   parameters:
     ProjectIdInPath:
       name: projectId

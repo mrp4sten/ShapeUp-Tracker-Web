@@ -10,6 +10,7 @@ public interface ProjectUseCase {
 
     Project getById(Integer id);
 
+    /** The projects of the current user. */
     List<Project> getAll();
 
     Project update(Integer id, String name, Integer appetiteWeeks);
