@@ -1,5 +1,4 @@
-*
-!target/*-runner
-!target/*-runner.jar
-!target/lib/*
-!target/quarkus-app/*
+# The image builds from source (see Dockerfile), so keep local build output and secrets out of the context
+target
+.env
+.git
