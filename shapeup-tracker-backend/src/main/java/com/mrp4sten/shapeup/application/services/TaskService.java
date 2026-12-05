@@ -2,7 +2,6 @@ package com.mrp4sten.shapeup.application.services;
 
 import com.mrp4sten.shapeup.application.ports.in.TaskUseCase;
 import com.mrp4sten.shapeup.application.ports.out.TaskRepositoryPort;
-import com.mrp4sten.shapeup.application.ports.out.UseCaseRepositoryPort;
 import com.mrp4sten.shapeup.domain.exception.TaskNotFoundException;
 import com.mrp4sten.shapeup.domain.exception.UseCaseNotFoundException;
 import com.mrp4sten.shapeup.domain.model.Task;
@@ -16,7 +15,7 @@ import lombok.RequiredArgsConstructor;
 public class TaskService implements TaskUseCase {
 
     private final TaskRepositoryPort repository;
-    private final UseCaseRepositoryPort useCases;
+    private final Ownership ownership;
 
     @Override
     @Transactional
@@ -27,7 +26,9 @@ public class TaskService implements TaskUseCase {
 
     @Override
     public Task getById(Integer id) {
-        return repository.findById(id).orElseThrow(() -> new TaskNotFoundException(id));
+        return repository.findById(id)
+                .filter(task -> ownership.ownsUseCase(task.getUseCaseId()))
+                .orElseThrow(() -> new TaskNotFoundException(id));
     }
 
     @Override
@@ -55,13 +56,12 @@ public class TaskService implements TaskUseCase {
     @Override
     @Transactional
     public void delete(Integer id) {
-        if (!repository.deleteById(id)) {
-            throw new TaskNotFoundException(id);
-        }
+        getById(id);
+        repository.deleteById(id);
     }
 
     private void requireUseCase(Integer useCaseId) {
-        if (useCases.findById(useCaseId).isEmpty()) {
+        if (!ownership.ownsUseCase(useCaseId)) {
             throw new UseCaseNotFoundException(useCaseId);
         }
     }

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.mrp4sten.shapeup.application.ports.out.CurrentUserPort;
 import com.mrp4sten.shapeup.application.ports.out.ProjectRepositoryPort;
 import com.mrp4sten.shapeup.domain.exception.InvalidProjectException;
 import com.mrp4sten.shapeup.domain.exception.ProjectNotFoundException;
@@ -21,10 +22,15 @@ import org.junit.jupiter.api.Test;
 class ProjectServiceTest {
 
     private final ProjectRepositoryPort repository = mock(ProjectRepositoryPort.class);
-    private final ProjectService service = new ProjectService(repository);
+    private final CurrentUserPort currentUser = mock(CurrentUserPort.class);
+    private final ProjectService service = new ProjectService(repository, currentUser);
+
+    ProjectServiceTest() {
+        when(currentUser.id()).thenReturn("alice");
+    }
 
     private static Project stored(int id, String name, int weeks) {
-        return Project.restore(id, name, weeks, Instant.EPOCH, Instant.EPOCH);
+        return Project.restore(id, "alice", name, weeks, Instant.EPOCH, Instant.EPOCH);
     }
 
     @Test
@@ -33,6 +39,7 @@ class ProjectServiceTest {
 
         Project created = service.create("  Billing ", null);
 
+        assertEquals("alice", created.getOwnerId());
         assertEquals("Billing", created.getName());
         assertEquals(Project.DEFAULT_APPETITE_WEEKS, created.getAppetiteWeeks());
     }
@@ -52,9 +59,16 @@ class ProjectServiceTest {
     }
 
     @Test
-    void getAllReturnsWhatTheRepositoryHolds() {
+    void getByIdHidesProjectsOfOtherUsers() {
+        when(repository.findById(7)).thenReturn(Optional.of(Project.restore(7, "bob", "B", 2, Instant.EPOCH, Instant.EPOCH)));
+
+        assertThrows(ProjectNotFoundException.class, () -> service.getById(7));
+    }
+
+    @Test
+    void getAllReturnsOnlyTheCurrentUsersProjects() {
         List<Project> all = List.of(stored(1, "A", 2), stored(2, "B", 3));
-        when(repository.findAll()).thenReturn(all);
+        when(repository.findAllByOwnerId("alice")).thenReturn(all);
 
         assertEquals(all, service.getAll());
     }
@@ -79,15 +93,25 @@ class ProjectServiceTest {
     }
 
     @Test
-    void deleteFailsWhenNothingWasDeleted() {
-        when(repository.deleteById(9)).thenReturn(false);
+    void updateAndDeleteRefuseProjectsOfOtherUsers() {
+        when(repository.findById(7)).thenReturn(Optional.of(Project.restore(7, "bob", "B", 2, Instant.EPOCH, Instant.EPOCH)));
+
+        assertThrows(ProjectNotFoundException.class, () -> service.update(7, "Mine now", 4));
+        assertThrows(ProjectNotFoundException.class, () -> service.delete(7));
+        verify(repository, never()).save(any());
+        verify(repository, never()).deleteById(any());
+    }
+
+    @Test
+    void deleteFailsWhenMissing() {
+        when(repository.findById(9)).thenReturn(Optional.empty());
 
         assertThrows(ProjectNotFoundException.class, () -> service.delete(9));
     }
 
     @Test
-    void deleteSucceedsWhenTheProjectExists() {
-        when(repository.deleteById(9)).thenReturn(true);
+    void deleteRemovesTheCurrentUsersProject() {
+        when(repository.findById(9)).thenReturn(Optional.of(stored(9, "Mine", 2)));
 
         service.delete(9);
 

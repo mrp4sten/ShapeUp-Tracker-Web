@@ -8,6 +8,7 @@ import static org.hamcrest.Matchers.notNullValue;
 
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestSecurity;
 import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
 import java.sql.Connection;
@@ -19,6 +20,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @QuarkusTest
+@TestSecurity(user = "alice")
 class ProjectControllerTest {
 
     @Inject
@@ -134,7 +136,7 @@ class ProjectControllerTest {
 
     @Test
     void readsDatabaseDefaultAppetite() throws SQLException {
-        int id = insert("INSERT INTO objects.projects (name) VALUES ('From SQL') RETURNING id");
+        int id = insert("INSERT INTO objects.projects (owner_id, name) VALUES ('alice', 'From SQL') RETURNING id");
 
         given().when().get("/projects/" + id)
                 .then().statusCode(200)
@@ -143,7 +145,7 @@ class ProjectControllerTest {
 
     @Test
     void roundsPartialWeeksUp() throws SQLException {
-        int id = insert("INSERT INTO objects.projects (name, appetite) VALUES ('Partial', INTERVAL '10 days') RETURNING id");
+        int id = insert("INSERT INTO objects.projects (owner_id, name, appetite) VALUES ('alice', 'Partial', INTERVAL '10 days') RETURNING id");
 
         given().when().get("/projects/" + id)
                 .then().statusCode(200)

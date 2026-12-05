@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.mrp4sten.shapeup.application.ports.out.CurrentUserPort;
 import com.mrp4sten.shapeup.application.ports.out.ProjectRepositoryPort;
 import com.mrp4sten.shapeup.application.ports.out.UseCaseRepositoryPort;
 import com.mrp4sten.shapeup.domain.exception.ProjectNotFoundException;
@@ -23,7 +24,13 @@ class UseCaseServiceTest {
 
     private final UseCaseRepositoryPort repository = mock(UseCaseRepositoryPort.class);
     private final ProjectRepositoryPort projects = mock(ProjectRepositoryPort.class);
-    private final UseCaseService service = new UseCaseService(repository, projects);
+    private final CurrentUserPort currentUser = mock(CurrentUserPort.class);
+    private final UseCaseService service =
+            new UseCaseService(repository, new Ownership(projects, repository, currentUser));
+
+    UseCaseServiceTest() {
+        when(currentUser.id()).thenReturn("alice");
+    }
 
     private static UseCase.Details details(String name) {
         return UseCase.Details.of(name, "actors", "scope", "level", "pre", "post", "flow", 4);
@@ -34,7 +41,12 @@ class UseCaseServiceTest {
     }
 
     private void projectExists(int id) {
-        when(projects.findById(id)).thenReturn(Optional.of(Project.restore(id, "P", 1, Instant.EPOCH, Instant.EPOCH)));
+        projectOf(id, "alice");
+    }
+
+    private void projectOf(int id, String owner) {
+        when(projects.findById(id))
+                .thenReturn(Optional.of(Project.restore(id, owner, "P", 1, Instant.EPOCH, Instant.EPOCH)));
     }
 
     @Test
@@ -73,6 +85,20 @@ class UseCaseServiceTest {
     }
 
     @Test
+    void refusesProjectsAndUseCasesOfOtherUsers() {
+        projectOf(1, "bob");
+        when(repository.findById(2)).thenReturn(Optional.of(stored(2, 1)));
+
+        assertThrows(ProjectNotFoundException.class, () -> service.create(1, details("Pay")));
+        assertThrows(ProjectNotFoundException.class, () -> service.getAllByProject(1));
+        assertThrows(UseCaseNotFoundException.class, () -> service.getById(2));
+        assertThrows(UseCaseNotFoundException.class, () -> service.update(2, details("Mine")));
+        assertThrows(UseCaseNotFoundException.class, () -> service.delete(2));
+        verify(repository, never()).save(any());
+        verify(repository, never()).deleteById(any());
+    }
+
+    @Test
     void getByIdFailsWhenMissing() {
         when(repository.findById(3)).thenReturn(Optional.empty());
 
@@ -81,6 +107,7 @@ class UseCaseServiceTest {
 
     @Test
     void updateReplacesTheDetails() {
+        projectExists(1);
         when(repository.findById(2)).thenReturn(Optional.of(stored(2, 1)));
         when(repository.save(any(UseCase.class))).thenAnswer(call -> call.getArgument(0));
 
@@ -90,9 +117,19 @@ class UseCaseServiceTest {
     }
 
     @Test
-    void deleteFailsWhenNothingWasDeleted() {
-        when(repository.deleteById(2)).thenReturn(false);
+    void deleteFailsWhenMissing() {
+        when(repository.findById(2)).thenReturn(Optional.empty());
 
         assertThrows(UseCaseNotFoundException.class, () -> service.delete(2));
+    }
+
+    @Test
+    void deleteRemovesTheUseCase() {
+        projectExists(1);
+        when(repository.findById(2)).thenReturn(Optional.of(stored(2, 1)));
+
+        service.delete(2);
+
+        verify(repository).deleteById(2);
     }
 }

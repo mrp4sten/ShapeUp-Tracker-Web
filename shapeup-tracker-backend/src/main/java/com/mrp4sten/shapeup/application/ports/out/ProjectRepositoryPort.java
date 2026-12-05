@@ -10,7 +10,7 @@ public interface ProjectRepositoryPort {
 
     Optional<Project> findById(Integer id);
 
-    List<Project> findAll();
+    List<Project> findAllByOwnerId(String ownerId);
 
     /** Returns true if a project was deleted, false if the id does not exist. */
     boolean deleteById(Integer id);

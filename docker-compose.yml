@@ -1,0 +1,87 @@
+# The whole app, built from source: docker compose up -d --build
+#   UI       http://localhost:4200   (sign in with the realm's dev user)
+#   API      http://localhost:8090
+#   Keycloak http://localhost:8180   (admin console)
+# For development with live reload run only the infrastructure: docker compose up -d postgres keycloak
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: postgres # db/shapeup.sql creates the shapeup database itself
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      # Scripts run once, in name order, when the volume is empty
+      - ./db/keycloak.sql:/docker-entrypoint-initdb.d/00-keycloak.sql:ro
+      - ./db/shapeup.sql:/docker-entrypoint-initdb.d/10-shapeup.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${DB_USERNAME}
+      KC_DB_PASSWORD: ${DB_PASSWORD}
+      KC_HTTP_PORT: 8180
+      KC_HEALTH_ENABLED: "true"
+      # Tokens always say the issuer is localhost:8180 (what the browser uses), while the backchannel
+      # (JWKS, token endpoint) answers with whatever host the caller used, e.g. keycloak:8180 from the API.
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    ports:
+      - "8180:8180" # 8080 is used by the local Adminer container
+    volumes:
+      # Imported on first start only; later changes are made in the Keycloak console
+      - ./keycloak/shapeup-realm.json:/opt/keycloak/data/import/shapeup-realm.json:ro
+    healthcheck:
+      # The image has no curl: talk HTTP to the management port (9000) by hand
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/localhost/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    build: ./shapeup-tracker-backend
+    environment:
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/shapeup
+      KEYCLOAK_URL: http://keycloak:8180
+      CORS_ORIGINS: http://localhost:4200
+    ports:
+      - "8090:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  frontend:
+    build: ./shapeup-tracker-frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres-data:

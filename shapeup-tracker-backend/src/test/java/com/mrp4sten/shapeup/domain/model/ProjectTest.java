@@ -13,7 +13,7 @@ class ProjectTest {
 
     @Test
     void createTrimsNameAndDefaultsAppetite() {
-        Project project = Project.create("  Billing  ", null);
+        Project project = Project.create("owner", "  Billing  ", null);
 
         assertEquals("Billing", project.getName());
         assertEquals(6, project.getAppetiteWeeks());
@@ -21,39 +21,54 @@ class ProjectTest {
 
     @Test
     void createAcceptsAppetiteLimitsAndLongestName() {
-        assertEquals(1, Project.create("a", 1).getAppetiteWeeks());
-        assertEquals(52, Project.create("a", 52).getAppetiteWeeks());
-        assertEquals(100, Project.create("a".repeat(100), 6).getName().length());
+        assertEquals(1, Project.create("owner", "a", 1).getAppetiteWeeks());
+        assertEquals(52, Project.create("owner", "a", 52).getAppetiteWeeks());
+        assertEquals(100, Project.create("owner", "a".repeat(100), 6).getName().length());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "   "})
+    void createRejectsMissingOwner(String owner) {
+        assertThrows(InvalidProjectException.class, () -> Project.create(owner, "Billing", 6));
+    }
+
+    @Test
+    void isOwnedByOnlyItsOwner() {
+        Project project = Project.create("alice", "Billing", 6);
+
+        assertEquals(true, project.isOwnedBy("alice"));
+        assertEquals(false, project.isOwnedBy("bob"));
     }
 
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"", "   "})
     void createRejectsMissingName(String name) {
-        assertThrows(InvalidProjectException.class, () -> Project.create(name, 6));
+        assertThrows(InvalidProjectException.class, () -> Project.create("owner", name, 6));
     }
 
     @Test
     void createRejectsTooLongName() {
-        assertThrows(InvalidProjectException.class, () -> Project.create("a".repeat(101), 6));
+        assertThrows(InvalidProjectException.class, () -> Project.create("owner", "a".repeat(101), 6));
     }
 
     @ParameterizedTest
     @ValueSource(ints = {-1, 0, 53})
     void createRejectsAppetiteOutOfRange(int weeks) {
-        assertThrows(InvalidProjectException.class, () -> Project.create("Billing", weeks));
+        assertThrows(InvalidProjectException.class, () -> Project.create("owner", "Billing", weeks));
     }
 
     @Test
     void updateRequiresAppetite() {
-        Project project = Project.create("Billing", 6);
+        Project project = Project.create("owner", "Billing", 6);
 
         assertThrows(InvalidProjectException.class, () -> project.update("Billing", null));
     }
 
     @Test
     void failedUpdateLeavesProjectUnchanged() {
-        Project project = Project.create("Billing", 6);
+        Project project = Project.create("owner", "Billing", 6);
 
         assertThrows(InvalidProjectException.class, () -> project.update("Other", 53));
 

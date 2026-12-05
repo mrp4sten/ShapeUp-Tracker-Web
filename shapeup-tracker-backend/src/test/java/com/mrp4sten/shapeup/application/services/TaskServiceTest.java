@@ -9,11 +9,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.mrp4sten.shapeup.application.ports.out.CurrentUserPort;
+import com.mrp4sten.shapeup.application.ports.out.ProjectRepositoryPort;
 import com.mrp4sten.shapeup.application.ports.out.TaskRepositoryPort;
 import com.mrp4sten.shapeup.application.ports.out.UseCaseRepositoryPort;
 import com.mrp4sten.shapeup.domain.exception.InvalidDataException;
 import com.mrp4sten.shapeup.domain.exception.TaskNotFoundException;
 import com.mrp4sten.shapeup.domain.exception.UseCaseNotFoundException;
+import com.mrp4sten.shapeup.domain.model.Project;
 import com.mrp4sten.shapeup.domain.model.Task;
 import com.mrp4sten.shapeup.domain.model.UseCase;
 import java.time.Instant;
@@ -25,7 +28,18 @@ class TaskServiceTest {
 
     private final TaskRepositoryPort repository = mock(TaskRepositoryPort.class);
     private final UseCaseRepositoryPort useCases = mock(UseCaseRepositoryPort.class);
-    private final TaskService service = new TaskService(repository, useCases);
+    private final ProjectRepositoryPort projects = mock(ProjectRepositoryPort.class);
+    private final CurrentUserPort currentUser = mock(CurrentUserPort.class);
+    private final TaskService service = new TaskService(repository, new Ownership(projects, useCases, currentUser));
+
+    TaskServiceTest() {
+        when(currentUser.id()).thenReturn("alice");
+        projectOf("alice");
+    }
+
+    private void projectOf(String owner) {
+        when(projects.findById(1)).thenReturn(Optional.of(Project.restore(1, owner, "P", 1, Instant.EPOCH, Instant.EPOCH)));
+    }
 
     private void useCaseExists(int id) {
         UseCase.Details details = UseCase.Details.of("n", "a", "s", "l", "pre", "post", "flow", 1);
@@ -83,6 +97,7 @@ class TaskServiceTest {
 
     @Test
     void updateChangesTheStoredTask() {
+        useCaseExists(1);
         when(repository.findById(5)).thenReturn(Optional.of(stored(5)));
         when(repository.save(any(Task.class))).thenAnswer(call -> call.getArgument(0));
 
@@ -100,14 +115,41 @@ class TaskServiceTest {
     }
 
     @Test
-    void deleteFailsWhenNothingWasDeleted() {
-        when(repository.deleteById(5)).thenReturn(false);
+    void refusesTasksAndUseCasesOfOtherUsers() {
+        projectOf("bob");
+        useCaseExists(1);
+        when(repository.findById(5)).thenReturn(Optional.of(stored(5)));
+
+        assertThrows(UseCaseNotFoundException.class, () -> service.create(1, "Task", null, null));
+        assertThrows(UseCaseNotFoundException.class, () -> service.getAllByUseCase(1));
+        assertThrows(TaskNotFoundException.class, () -> service.getById(5));
+        assertThrows(TaskNotFoundException.class, () -> service.update(5, "x", null, null));
+        assertThrows(TaskNotFoundException.class, () -> service.updateProgress(5, 10));
+        assertThrows(TaskNotFoundException.class, () -> service.delete(5));
+        verify(repository, never()).save(any());
+        verify(repository, never()).deleteById(any());
+    }
+
+    @Test
+    void deleteFailsWhenMissing() {
+        when(repository.findById(5)).thenReturn(Optional.empty());
 
         assertThrows(TaskNotFoundException.class, () -> service.delete(5));
     }
 
     @Test
+    void deleteRemovesTheTask() {
+        useCaseExists(1);
+        when(repository.findById(5)).thenReturn(Optional.of(stored(5)));
+
+        service.delete(5);
+
+        verify(repository).deleteById(5);
+    }
+
+    @Test
     void updateProgressSavesTheNewValue() {
+        useCaseExists(1);
         when(repository.findById(5)).thenReturn(Optional.of(stored(5)));
         when(repository.save(any(Task.class))).thenAnswer(call -> call.getArgument(0));
 
@@ -119,6 +161,7 @@ class TaskServiceTest {
 
     @Test
     void updateProgressRejectsOutOfRangeValuesWithoutSaving() {
+        useCaseExists(1);
         when(repository.findById(5)).thenReturn(Optional.of(stored(5)));
 
         assertThrows(InvalidDataException.class, () -> service.updateProgress(5, 101));

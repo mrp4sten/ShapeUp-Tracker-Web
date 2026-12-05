@@ -6,21 +6,54 @@ A small, complete template for a full-stack project: a contract-first REST API a
 db/                          PostgreSQL schema (source of truth for the database)
 shapeup-tracker-backend/     Quarkus API, hexagonal architecture
 shapeup-tracker-frontend/    Angular 22 + Tailwind CSS 4
-docker-compose.yml           Local PostgreSQL
+docker-compose.yml           The whole stack: PostgreSQL, Keycloak, API, UI
+keycloak/                    Keycloak realm `shapeup` (imported on first start)
 ```
 
 ## Run it
 
+Only Docker is needed. Everything is built from source inside the images.
+
 ```shell
-cp .env.example .env                           # choose DB_USERNAME / DB_PASSWORD
-cp .env.example shapeup-tracker-backend/.env   # the backend reads its own copy
-docker compose up -d                           # PostgreSQL with the schema loaded
+cp .env.example .env              # choose passwords
+docker compose up -d --build      # PostgreSQL, Keycloak, API and UI
+```
+
+| What | Where |
+| --- | --- |
+| UI | http://localhost:4200 (local user `dev` / `dev`) |
+| API | http://localhost:8090 (docs at `/q/swagger-ui`) |
+| Keycloak admin | http://localhost:8180 (`KEYCLOAK_ADMIN` from `.env`) |
+
+Stop with `docker compose down`; add `-v` to also wipe the data (database and Keycloak users).
+The first start is slow while Maven and npm download dependencies; later builds reuse the cache.
+
+**Ports in use?** The host ports are fixed (4200, 8090, 8180) because the Keycloak realm and the UI
+config point at them. Only PostgreSQL's can change: set `DB_PORT` in `.env` (default 5432).
+
+### Developing with live reload
+
+Run only the infrastructure in containers and the apps on your machine:
+
+```shell
+docker compose up -d postgres keycloak
+cp .env.example shapeup-tracker-backend/.env             # the backend dev mode reads its own copy
 (cd shapeup-tracker-backend && ./mvnw quarkus:dev)       # API on http://localhost:8090
 (cd shapeup-tracker-frontend && npm install && npm start) # UI on http://localhost:4200
 ```
 
-If you already run a PostgreSQL on port 5432, skip `docker compose` and load `db/shapeup.sql` into it.
-Reset the compose database with `docker compose down -v`.
+If you already run a PostgreSQL on port 5432, set `DB_PORT` (and the backend's datasource URL) or skip
+the postgres container and load `db/shapeup.sql` into yours. Reset the compose database with `docker compose down -v`.
+
+## Users and login
+
+Users live in Keycloak (realm `shapeup`), not in this database. The API only validates the bearer token;
+each project stores the owner's Keycloak id (`sub`) in `owner_id`, and use cases and tasks inherit it through
+their project. Anything that is not yours answers 404. The realm ships a local-only user `dev` / `dev`:
+delete it before any real deployment.
+
+Already have data? Run `db/migrations/002_project_owner.sql` with the id of the user who should own it
+(instructions in the file).
 
 ## Tests
 
