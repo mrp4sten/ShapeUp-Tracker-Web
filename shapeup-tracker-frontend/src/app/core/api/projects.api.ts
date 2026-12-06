@@ -4,6 +4,8 @@ import { Observable } from 'rxjs';
 import { Project, ProjectInput } from '../models/project';
 import { API_BASE_URL } from './api-base-url';
 
+export type ExportFormat = 'pdf' | 'latex';
+
 /**
  * What the UI needs from the projects backend. Components depend on this abstraction,
  * so tests (or another transport) can swap the implementation.
@@ -14,6 +16,8 @@ export abstract class ProjectsApi {
   abstract create(input: ProjectInput): Observable<Project>;
   abstract update(id: number, input: ProjectInput): Observable<Project>;
   abstract delete(id: number): Observable<void>;
+  /** The project's use cases as a document. */
+  abstract export(id: number, format: ExportFormat): Observable<Blob>;
 }
 
 @Injectable()
@@ -35,5 +39,8 @@ export class HttpProjectsApi extends ProjectsApi {
   }
   delete(id: number) {
     return this.http.delete<void>(`${this.url}/${id}`);
+  }
+  export(id: number, format: ExportFormat) {
+    return this.http.get(`${this.url}/${id}/export/${format}`, { responseType: 'blob' });
   }
 }

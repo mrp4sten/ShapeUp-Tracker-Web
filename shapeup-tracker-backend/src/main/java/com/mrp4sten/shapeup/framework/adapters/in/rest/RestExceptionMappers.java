@@ -8,6 +8,7 @@ import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 import com.mrp4sten.shapeup.domain.exception.InvalidDataException;
 import com.mrp4sten.shapeup.domain.exception.NotFoundException;
+import com.mrp4sten.shapeup.domain.exception.PdfGenerationException;
 import com.mrp4sten.shapeup.framework.adapters.in.rest.mapper.ProjectRestMapper;
 
 import jakarta.ws.rs.core.MediaType;
@@ -25,6 +26,11 @@ public class RestExceptionMappers {
     @ServerExceptionMapper
     public Response invalid(InvalidDataException exception) {
         return error(Response.Status.BAD_REQUEST, exception);
+    }
+
+    @ServerExceptionMapper
+    public Response pdfUnavailable(PdfGenerationException exception) {
+        return error(Response.Status.SERVICE_UNAVAILABLE, exception);
     }
 
     /** Generated DTOs declare required fields, so Jackson rejects a missing one before the domain runs. */

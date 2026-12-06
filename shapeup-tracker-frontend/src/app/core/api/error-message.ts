@@ -13,3 +13,16 @@ export function errorMessage(error: unknown): string {
   }
   return 'Something went wrong. Please try again.';
 }
+
+/** Like errorMessage, for downloads: there the error body arrives as a Blob that holds the JSON. */
+export async function blobErrorMessage(error: unknown): Promise<string> {
+  if (error instanceof HttpErrorResponse && error.error instanceof Blob) {
+    try {
+      const body: unknown = JSON.parse(await error.error.text());
+      return errorMessage(new HttpErrorResponse({ status: error.status, error: body }));
+    } catch {
+      return errorMessage(null);
+    }
+  }
+  return errorMessage(error);
+}

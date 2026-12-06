@@ -54,6 +54,9 @@ class AccessControlTest {
                 .when().put("/projects/" + ids[0]).then().statusCode(404);
         given().when().delete("/projects/" + ids[0]).then().statusCode(404);
 
+        given().when().get("/projects/" + ids[0] + "/export/latex").then().statusCode(404);
+        given().when().get("/projects/" + ids[0] + "/export/pdf").then().statusCode(404);
+
         given().when().get("/projects/" + ids[0] + "/use-cases").then().statusCode(404);
         given().when().get("/use-cases/" + ids[1]).then().statusCode(404);
         given().when().delete("/use-cases/" + ids[1]).then().statusCode(404);

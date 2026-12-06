@@ -11,6 +11,8 @@ tags:
     description: Manage the use cases that make up a project
   - name: Tasks
     description: Manage the tasks that make up a use case
+  - name: Export
+    description: Download a project's documentation
 
 security:
   - bearerAuth: []
@@ -105,6 +107,50 @@ paths:
           description: Project deleted
         "404":
           $ref: "#/components/responses/ProjectNotFound"
+
+  /projects/{id}/export/latex:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      tags: [Export]
+      operationId: exportProjectLatex
+      summary: Export a project as LaTeX
+      description: All use cases of the project with their tasks.
+      responses:
+        "200":
+          description: The document, as an attachment
+          content:
+            application/x-tex:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+
+  /projects/{id}/export/pdf:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      tags: [Export]
+      operationId: exportProjectPdf
+      summary: Export a project as PDF
+      description: All use cases of the project with their tasks.
+      responses:
+        "200":
+          description: The document, as an attachment
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+        "503":
+          description: The server cannot generate PDFs right now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /projects/{projectId}/use-cases:
     parameters:
