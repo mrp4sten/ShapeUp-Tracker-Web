@@ -11,6 +11,7 @@ import {
   apiError,
   sampleUseCaseInput,
 } from '../../core/testing/in-memory-apis';
+import { FileDownloader } from '../../shared/file-downloader';
 import { ProjectDetailPage } from './project-detail-page';
 
 describe('ProjectDetailPage', () => {
@@ -48,6 +49,18 @@ describe('ProjectDetailPage', () => {
     expect(el().textContent).toContain('Pay an invoice');
     expect(el().textContent).toContain('Refund');
     expect(el().textContent).toContain('20 h estimated');
+  });
+
+  it('downloads the export with a file name taken from the project', async () => {
+    const save = vi.spyOn(TestBed.inject(FileDownloader), 'save').mockImplementation(() => {});
+    await render();
+
+    for (const label of ['Export PDF', 'Export LaTeX']) {
+      Array.from(el().querySelectorAll('button')).find((b) => b.textContent?.trim() === label)!.click();
+      await fixture.whenStable();
+    }
+
+    expect(save.mock.calls.map((call) => call[1])).toEqual(['billing.pdf', 'billing.tex']);
   });
 
   it('shows the error when the project does not exist', async () => {

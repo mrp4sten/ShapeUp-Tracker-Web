@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, of, throwError } from 'rxjs';
-import { ProjectsApi } from '../api/projects.api';
+import { ExportFormat, ProjectsApi } from '../api/projects.api';
 import { TasksApi } from '../api/tasks.api';
 import { UseCasesApi } from '../api/use-cases.api';
 import { Project, ProjectInput } from '../models/project';
@@ -57,6 +57,9 @@ export class InMemoryProjectsApi extends InMemory implements ProjectsApi {
     return this.respond(() => {
       this.projects = this.projects.filter((p) => p.id !== id);
     });
+  }
+  export(id: number, format: ExportFormat) {
+    return this.respond(() => new Blob([`${format} of project ${id}`]));
   }
 }
 

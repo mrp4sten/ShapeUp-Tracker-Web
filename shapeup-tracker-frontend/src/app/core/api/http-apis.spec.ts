@@ -50,6 +50,10 @@ describe('HTTP API adapters', () => {
     expectCall('PUT', '/projects/1', input);
     api.delete(1).subscribe();
     expectCall('DELETE', '/projects/1');
+    api.export(1, 'pdf').subscribe();
+    expectCall('GET', '/projects/1/export/pdf');
+    api.export(1, 'latex').subscribe();
+    expectCall('GET', '/projects/1/export/latex');
   });
 
   it('use cases', () => {

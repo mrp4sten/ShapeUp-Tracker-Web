@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { errorMessage } from './error-message';
+import { blobErrorMessage, errorMessage } from './error-message';
 
 describe('errorMessage', () => {
   it('uses the message sent by the backend', () => {
@@ -14,5 +14,11 @@ describe('errorMessage', () => {
   it('falls back to a generic message', () => {
     expect(errorMessage(new HttpErrorResponse({ status: 500, error: 'boom' }))).toContain('Something went wrong');
     expect(errorMessage(new Error('x'))).toContain('Something went wrong');
+  });
+
+  it('reads the message of a failed download', async () => {
+    const error = new HttpErrorResponse({ status: 503, error: new Blob(['{"message":"No PDF today"}']) });
+
+    expect(await blobErrorMessage(error)).toBe('No PDF today');
   });
 });

@@ -10,8 +10,12 @@ COPY src src
 RUN mvn -q -B package -DskipTests
 
 FROM eclipse-temurin:21-jre
+# XeLaTeX for the PDF export
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends texlive-xetex texlive-latex-recommended texlive-fonts-recommended lmodern \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-RUN useradd --system --no-create-home app
+RUN useradd --system --create-home app
 COPY --from=build --chown=app /build/target/quarkus-app/ ./
 USER app
 EXPOSE 8080

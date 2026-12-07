@@ -1,14 +1,15 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, forkJoin, of } from 'rxjs';
-import { errorMessage } from '../../core/api/error-message';
-import { ProjectsApi } from '../../core/api/projects.api';
+import { blobErrorMessage, errorMessage } from '../../core/api/error-message';
+import { ExportFormat, ProjectsApi } from '../../core/api/projects.api';
 import { TasksApi } from '../../core/api/tasks.api';
 import { UseCasesApi } from '../../core/api/use-cases.api';
 import { Project, ProjectInput } from '../../core/models/project';
 import { Task, averageProgress, isCompleted } from '../../core/models/task';
 import { UseCase, UseCaseInput } from '../../core/models/use-case';
 import { Alert } from '../../shared/alert';
+import { FileDownloader, fileSlug } from '../../shared/file-downloader';
 import { ProgressBar } from '../../shared/progress-bar';
 import { TaskHill } from '../../shared/task-hill';
 import { UseCaseForm } from '../use-cases/use-case-form';
@@ -37,7 +38,11 @@ import { ProjectForm } from './project-form';
               Appetite {{ p.appetiteWeeks }} {{ p.appetiteWeeks === 1 ? 'week' : 'weeks' }} · {{ totalHours() }} h estimated
             </p>
           </div>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap justify-end gap-2">
+            <button class="btn-secondary" type="button" [disabled]="exporting()" (click)="exportProject(p, 'pdf')">
+              {{ exporting() === 'pdf' ? 'Generating…' : 'Export PDF' }}
+            </button>
+            <button class="btn-secondary" type="button" [disabled]="exporting()" (click)="exportProject(p, 'latex')">Export LaTeX</button>
             <button class="btn-secondary" type="button" (click)="editing.set(true)">Edit</button>
             <button class="btn-danger" type="button" (click)="removeProject(p)">Delete</button>
           </div>
@@ -104,6 +109,7 @@ export class ProjectDetailPage implements OnInit {
   private readonly useCaseApi = inject(UseCasesApi);
   private readonly taskApi = inject(TasksApi);
   private readonly router = inject(Router);
+  private readonly downloader = inject(FileDownloader);
 
   protected readonly project = signal<Project | null>(null);
   protected readonly useCases = signal<UseCase[]>([]);
@@ -112,6 +118,7 @@ export class ProjectDetailPage implements OnInit {
   protected readonly saving = signal(false);
   protected readonly editing = signal(false);
   protected readonly adding = signal(false);
+  protected readonly exporting = signal<ExportFormat | null>(null);
   protected readonly error = signal<string | null>(null);
 
   protected readonly useCaseNames = computed(() => Object.fromEntries(this.useCases().map((u) => [u.id, u.name])));
@@ -172,6 +179,21 @@ export class ProjectDetailPage implements OnInit {
     this.run(this.useCaseApi.create(this.project()!.id, input), (created) => {
       this.useCases.update((all) => [...all, created]);
       this.adding.set(false);
+    });
+  }
+
+  protected exportProject(project: Project, format: ExportFormat) {
+    this.exporting.set(format);
+    this.error.set(null);
+    this.projects.export(project.id, format).subscribe({
+      next: (file) => {
+        this.downloader.save(file, `${fileSlug(project.name)}.${format === 'pdf' ? 'pdf' : 'tex'}`);
+        this.exporting.set(null);
+      },
+      error: async (e) => {
+        this.error.set(await blobErrorMessage(e));
+        this.exporting.set(null);
+      },
     });
   }
 

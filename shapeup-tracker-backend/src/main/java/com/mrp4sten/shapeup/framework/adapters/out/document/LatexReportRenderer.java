@@ -1,0 +1,131 @@
+package com.mrp4sten.shapeup.framework.adapters.out.document;
+
+import com.mrp4sten.shapeup.application.ports.out.ReportRendererPort;
+import com.mrp4sten.shapeup.domain.model.ProjectReport;
+import com.mrp4sten.shapeup.domain.model.Task;
+import com.mrp4sten.shapeup.domain.model.UseCase;
+import jakarta.enterprise.context.ApplicationScoped;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
+
+/**
+ * Writes a project as a self-contained LaTeX article. It compiles with XeLaTeX (what the API uses) and pdfLaTeX.
+ * Every value typed by a user goes through {@link #escape}, so text can never become LaTeX commands.
+ */
+@ApplicationScoped
+public class LatexReportRenderer implements ReportRendererPort {
+
+    private static final String PREAMBLE = """
+            \\documentclass[11pt,a4paper]{article}
+            \\usepackage{iftex}
+            \\ifPDFTeX
+              \\usepackage[utf8]{inputenc}
+              \\usepackage[T1]{fontenc}
+              \\usepackage{lmodern}
+            \\fi
+            \\usepackage[margin=2.5cm]{geometry}
+            \\usepackage{longtable}
+            \\usepackage{booktabs}
+            \\usepackage{array}
+            \\usepackage[hidelinks]{hyperref}
+            \\setlength{\\parindent}{0pt}
+            \\setlength{\\parskip}{0.5em}
+            """;
+
+    @Override
+    public String render(ProjectReport report) {
+        var out = new StringBuilder(PREAMBLE);
+        int weeks = report.project().getAppetiteWeeks();
+        int hours = report.sections().stream().mapToInt(s -> s.useCase().getDetails().effortTimeHours()).sum();
+
+        out.append("\\title{").append(escape(report.project().getName())).append("\\\\[0.3em]\\large Use case specification}\n")
+                .append("\\author{}\n\\date{\\today}\n\\begin{document}\n\\maketitle\n")
+                .append("\\textbf{Appetite:} ").append(weeks).append(weeks == 1 ? " week" : " weeks")
+                .append(" \\quad \\textbf{Use cases:} ").append(report.sections().size())
+                .append(" \\quad \\textbf{Estimated effort:} ").append(hours).append(" h\n\n");
+
+        if (report.sections().isEmpty()) {
+            out.append("This project has no use cases yet.\n");
+        } else {
+            out.append("\\tableofcontents\n\\newpage\n");
+            report.sections().forEach(section -> appendSection(out, section));
+        }
+        return out.append("\\end{document}\n").toString();
+    }
+
+    private void appendSection(StringBuilder out, ProjectReport.Section section) {
+        UseCase.Details details = section.useCase().getDetails();
+        out.append("\\section{").append(escape(details.name())).append("}\n");
+
+        field(out, "Actors", details.actors());
+        field(out, "Scope", details.scope());
+        field(out, "Level", details.level());
+        field(out, "Estimated effort", details.effortTimeHours() + " h");
+        field(out, "Preconditions", details.flowPreconditions());
+        field(out, "Brief course of action", details.flowBriefCourseAction());
+        field(out, "Postconditions", details.flowPostconditions());
+        appendTasks(out, section.tasks());
+    }
+
+    private void field(StringBuilder out, String label, String value) {
+        out.append("\\subsection*{").append(label).append("}\n").append(paragraphs(value)).append("\n\n");
+    }
+
+    private void appendTasks(StringBuilder out, List<Task> tasks) {
+        out.append("\\subsection*{Tasks}\n");
+        if (tasks.isEmpty()) {
+            out.append("No tasks yet.\n\n");
+            return;
+        }
+        out.append("\\begin{longtable}{@{}>{\\raggedright\\arraybackslash}p{0.6\\linewidth}")
+                .append(">{\\raggedright\\arraybackslash}p{0.2\\linewidth}r@{}}\n")
+                .append("\\toprule\nTask & Assigned to & Progress \\\\\n\\midrule\n\\endhead\n");
+        for (Task task : tasks) {
+            // The leading {} stops a name that starts with [ or * from being read as an argument of the previous \\
+            out.append("{}").append(escape(task.getName()));
+            if (task.getDescription() != null) {
+                out.append("\\newline{\\small ").append(escape(task.getDescription())).append('}');
+            }
+            out.append(" & ").append(task.getAssignedTo() == null ? "---" : escape(task.getAssignedTo()))
+                    .append(" & ").append(task.getProgress()).append("\\% \\\\\n\\addlinespace\n");
+        }
+        out.append("\\bottomrule\n\\end{longtable}\n\n");
+    }
+
+    /** Each non-blank line of a long text becomes its own paragraph. */
+    static String paragraphs(String text) {
+        return Arrays.stream(text.split("\\R"))
+                .filter(line -> !line.isBlank())
+                .map(line -> "{}" + escape(line.strip()))
+                .collect(Collectors.joining("\n\n"));
+    }
+
+    /** Makes arbitrary text safe to place in LaTeX. Line breaks and control characters become spaces. */
+    static String escape(String text) {
+        var out = new StringBuilder(text.length());
+        text.codePoints().forEach(c -> {
+            switch (c) {
+                case '\\' -> out.append("\\textbackslash{}");
+                case '&', '%', '$', '#', '_', '{', '}' -> out.append('\\').appendCodePoint(c);
+                case '~' -> out.append("\\textasciitilde{}");
+                case '^' -> out.append("\\textasciicircum{}");
+                case '<' -> out.append("\\textless{}");
+                case '>' -> out.append("\\textgreater{}");
+                // Brackets are grouped so they are never taken as an optional argument
+                // Keeps "--help" from turning into a dash ligature
+                case '-' -> out.append("-{}");
+                case '[' -> out.append("{[}");
+                case ']' -> out.append("{]}");
+                default -> {
+                    if (Character.isISOControl(c)) {
+                        out.append(' ');
+                    } else {
+                        out.appendCodePoint(c);
+                    }
+                }
+            }
+        });
+        return out.toString();
+    }
+}

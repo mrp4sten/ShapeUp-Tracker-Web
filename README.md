@@ -55,6 +55,13 @@ delete it before any real deployment.
 Already have data? Run `db/migrations/002_project_owner.sql` with the id of the user who should own it
 (instructions in the file).
 
+## Export the documentation
+
+On a project page, **Export PDF** and **Export LaTeX** download all its use cases with their tasks
+(`GET /projects/{id}/export/pdf` and `/export/latex`). The `.tex` file compiles with XeLaTeX or pdfLaTeX, for
+example in Overleaf. The PDF is built with XeLaTeX, which the Docker image includes; when running with
+`quarkus:dev` install it yourself (Ubuntu: `sudo apt install texlive-xetex texlive-latex-recommended texlive-fonts-recommended lmodern`).
+
 ## Tests
 
 ```shell
