@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Observable, forkJoin, of } from 'rxjs';
 import { blobErrorMessage, errorMessage } from '../../core/api/error-message';
 import { ExportFormat, ProjectsApi } from '../../core/api/projects.api';
@@ -12,12 +12,13 @@ import { Alert } from '../../shared/alert';
 import { FileDownloader, fileSlug } from '../../shared/file-downloader';
 import { ProgressBar } from '../../shared/progress-bar';
 import { TaskHill } from '../../shared/task-hill';
+import { AdrSection } from '../adrs/adr-section';
 import { UseCaseForm } from '../use-cases/use-case-form';
 import { ProjectForm } from './project-form';
 
 @Component({
   selector: 'app-project-detail-page',
-  imports: [RouterLink, Alert, ProjectForm, UseCaseForm, TaskHill, ProgressBar],
+  imports: [RouterLink, RouterLinkActive, Alert, ProjectForm, UseCaseForm, TaskHill, ProgressBar, AdrSection],
   template: `
     <a class="text-sm text-accent hover:underline" routerLink="/projects">← Projects</a>
 
@@ -49,6 +50,20 @@ import { ProjectForm } from './project-form';
         }
       </header>
 
+      <nav class="mb-6 flex gap-1 border-b border-line" aria-label="Project sections">
+        @for (item of tabs; track item.label) {
+          <a
+            class="-mb-px border-b-2 border-transparent px-3 py-2 text-sm font-medium text-ink-2 hover:text-ink"
+            [routerLink]="linkTo(p.id, item.path)"
+            routerLinkActive="!border-accent !text-ink"
+            ariaCurrentWhenActive="page"
+            [routerLinkActiveOptions]="{ exact: true }"
+            >{{ item.label }}</a
+          >
+        }
+      </nav>
+
+      @if (!tab()) {
       <div class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div class="tile"><span class="muted text-xs uppercase tracking-wide">Appetite</span><span class="text-2xl font-semibold">{{ p.appetiteWeeks }} <span class="muted text-sm font-normal">wk</span></span></div>
         <div class="tile"><span class="muted text-xs uppercase tracking-wide">Use cases</span><span class="text-2xl font-semibold">{{ useCases().length }}</span></div>
@@ -60,11 +75,13 @@ import { ProjectForm } from './project-form';
         </div>
       </div>
 
-      <section class="card mb-6">
+      <section class="card">
         <h2 class="mb-2 text-lg font-semibold">Hill chart</h2>
         <app-task-hill [tasks]="tasks()" [groups]="useCaseNames()" (taskUpdated)="replaceTask($event)" (failed)="error.set($event)" />
       </section>
+      }
 
+      @if (tab() === 'use-cases') {
       <section>
         <div class="mb-3 flex items-center justify-between">
           <h2 class="text-lg font-semibold">Use cases</h2>
@@ -96,6 +113,10 @@ import { ProjectForm } from './project-form';
           </ul>
         }
       </section>
+      }
+
+      <!-- Hidden instead of removed, so the list is loaded once and a half-written ADR survives a tab change -->
+      <app-adr-section class="block" [hidden]="tab() !== 'adrs'" [projectId]="p.id" />
     } @else if (loading()) {
       <p class="muted mt-4">Loading…</p>
     }
@@ -104,6 +125,14 @@ import { ProjectForm } from './project-form';
 export class ProjectDetailPage implements OnInit {
   /** Bound from the route parameter. */
   readonly id = input.required<string>();
+  /** Bound from the route parameter. Without it the overview is shown. */
+  readonly tab = input<'use-cases' | 'adrs'>();
+
+  protected readonly tabs = [
+    { label: 'Overview', path: [] as string[] },
+    { label: 'Use cases', path: ['use-cases'] },
+    { label: 'ADRs', path: ['adrs'] },
+  ];
 
   private readonly projects = inject(ProjectsApi);
   private readonly useCaseApi = inject(UseCasesApi);
@@ -125,6 +154,10 @@ export class ProjectDetailPage implements OnInit {
 
   protected readonly completedCount = computed(() => this.tasks().filter(isCompleted).length);
   protected readonly overall = computed(() => averageProgress(this.tasks()));
+
+  protected linkTo(projectId: number, path: string[]) {
+    return ['/projects', projectId, ...path];
+  }
 
   protected tasksOf(useCaseId: number) {
     return this.tasks().filter((t) => t.useCaseId === useCaseId);

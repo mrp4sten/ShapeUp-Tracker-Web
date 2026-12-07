@@ -43,7 +43,14 @@ cp .env.example shapeup-tracker-backend/.env             # the backend dev mode 
 ```
 
 If you already run a PostgreSQL on port 5432, set `DB_PORT` (and the backend's datasource URL) or skip
-the postgres container and load `db/shapeup.sql` into yours. Reset the compose database with `docker compose down -v`.
+the postgres container and run `db/shapeup.sql` in yours to create the empty database. Reset the compose database with `docker compose down -v`.
+
+## Database changes
+
+[Flyway](https://flywaydb.org) applies pending migrations when the backend starts, so updating is just
+`docker compose up -d --build`. To change the schema, add a file to
+`shapeup-tracker-backend/src/main/resources/db/migration` named `V<next number>__<description>.sql`.
+Never edit a migration that has already been applied.
 
 ## Users and login
 
@@ -52,12 +59,19 @@ each project stores the owner's Keycloak id (`sub`) in `owner_id`, and use cases
 their project. Anything that is not yours answers 404. The realm ships a local-only user `dev` / `dev`:
 delete it before any real deployment.
 
-Already have data? Run `db/migrations/002_project_owner.sql` with the id of the user who should own it
-(instructions in the file).
+## Architecture decision records
+
+Each project keeps its own ADRs, numbered ADR-001, ADR-002... with status (proposed, accepted, rejected,
+deprecated or superseded), date, context, decision and consequences.
+
+## Text formatting
+
+Preconditions, course of action, postconditions and the ADR texts support `#` headings, `-` or `*` bullets and
+`1.` numbered lists (indent to nest), both on screen and in the exports.
 
 ## Export the documentation
 
-On a project page, **Export PDF** and **Export LaTeX** download all its use cases with their tasks
+On a project page, **Export PDF** and **Export LaTeX** download all its use cases with their tasks, and its ADRs
 (`GET /projects/{id}/export/pdf` and `/export/latex`). The `.tex` file compiles with XeLaTeX or pdfLaTeX, for
 example in Overleaf. The PDF is built with XeLaTeX, which the Docker image includes; when running with
 `quarkus:dev` install it yourself (Ubuntu: `sudo apt install texlive-xetex texlive-latex-recommended texlive-fonts-recommended lmodern`).

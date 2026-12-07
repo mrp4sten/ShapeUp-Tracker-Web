@@ -36,17 +36,17 @@ const required = [Validators.required, Validators.pattern(/\S/)];
       </label>
       <label class="block sm:col-span-2">
         <span class="label">Preconditions</span>
-        <textarea class="input" rows="2" formControlName="flowPreconditions"></textarea>
+        <textarea class="input" rows="2" formControlName="flowPreconditions" placeholder="Supports # headings, - bullets and 1. numbered lists"></textarea>
         @if (showError('flowPreconditions')) { <p class="field-error">Preconditions are required.</p> }
       </label>
       <label class="block sm:col-span-2">
         <span class="label">Postconditions</span>
-        <textarea class="input" rows="2" formControlName="flowPostconditions"></textarea>
+        <textarea class="input" rows="2" formControlName="flowPostconditions" placeholder="Supports # headings, - bullets and 1. numbered lists"></textarea>
         @if (showError('flowPostconditions')) { <p class="field-error">Postconditions are required.</p> }
       </label>
       <label class="block sm:col-span-2">
         <span class="label">Brief course of action</span>
-        <textarea class="input" rows="3" formControlName="flowBriefCourseAction"></textarea>
+        <textarea class="input" rows="6" formControlName="flowBriefCourseAction" placeholder="Supports # headings, - bullets and 1. numbered lists"></textarea>
         @if (showError('flowBriefCourseAction')) { <p class="field-error">The course of action is required.</p> }
       </label>
       <div class="flex gap-2 sm:col-span-2">

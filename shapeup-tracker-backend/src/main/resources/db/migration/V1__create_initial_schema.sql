@@ -1,6 +1,6 @@
--- Copy of the objects schema DDL from db/shapeup.sql
-CREATE SCHEMA IF NOT EXISTS objects;
-
+-- =====================================================
+-- PROJECTS
+-- =====================================================
 CREATE TABLE objects.projects (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     -- Keycloak user id (the token's `sub`). Users live in Keycloak, not in this database.
@@ -15,6 +15,9 @@ CREATE TABLE objects.projects (
         CHECK (appetite > INTERVAL '0')
 );
 
+-- =====================================================
+-- USE CASES
+-- =====================================================
 CREATE TABLE objects.use_cases (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
@@ -43,6 +46,9 @@ CREATE TABLE objects.use_cases (
         CHECK (effort_time_hours > 0)
 );
 
+-- =====================================================
+-- TASKS
+-- =====================================================
 CREATE TABLE objects.tasks (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
@@ -70,6 +76,14 @@ CREATE TABLE objects.tasks (
         CHECK (color ~ '^#[0-9a-fA-F]{6}$')
 );
 
-CREATE INDEX idx_projects_owner_id ON objects.projects (owner_id);
-CREATE INDEX idx_use_cases_project_id ON objects.use_cases (project_id);
-CREATE INDEX idx_tasks_use_case_id ON objects.tasks (use_case_id);
+-- =====================================================
+-- INDEXES
+-- =====================================================
+CREATE INDEX idx_projects_owner_id
+    ON objects.projects (owner_id);
+
+CREATE INDEX idx_use_cases_project_id
+    ON objects.use_cases (project_id);
+
+CREATE INDEX idx_tasks_use_case_id
+    ON objects.tasks (use_case_id);

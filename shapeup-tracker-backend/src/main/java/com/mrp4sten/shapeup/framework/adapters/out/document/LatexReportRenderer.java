@@ -1,12 +1,14 @@
 package com.mrp4sten.shapeup.framework.adapters.out.document;
 
 import com.mrp4sten.shapeup.application.ports.out.ReportRendererPort;
+import com.mrp4sten.shapeup.domain.model.Adr;
 import com.mrp4sten.shapeup.domain.model.ProjectReport;
 import com.mrp4sten.shapeup.domain.model.Task;
 import com.mrp4sten.shapeup.domain.model.UseCase;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 /**
@@ -39,19 +41,58 @@ public class LatexReportRenderer implements ReportRendererPort {
         int weeks = report.project().getAppetiteWeeks();
         int hours = report.sections().stream().mapToInt(s -> s.useCase().getDetails().effortTimeHours()).sum();
 
-        out.append("\\title{").append(escape(report.project().getName())).append("\\\\[0.3em]\\large Use case specification}\n")
+        out.append("\\title{").append(escape(report.project().getName())).append("\\\\[0.3em]\\large Project documentation}\n")
                 .append("\\author{}\n\\date{\\today}\n\\begin{document}\n\\maketitle\n")
                 .append("\\textbf{Appetite:} ").append(weeks).append(weeks == 1 ? " week" : " weeks")
                 .append(" \\quad \\textbf{Use cases:} ").append(report.sections().size())
                 .append(" \\quad \\textbf{Estimated effort:} ").append(hours).append(" h\n\n");
 
+        boolean hasAdrs = !report.adrs().isEmpty();
         if (report.sections().isEmpty()) {
-            out.append("This project has no use cases yet.\n");
-        } else {
+            out.append("This project has no use cases yet.\n\n");
+        }
+        if (!report.sections().isEmpty() || hasAdrs) {
             out.append("\\tableofcontents\n\\newpage\n");
+            // Parts only help when there are two kinds of content to tell apart
+            if (hasAdrs && !report.sections().isEmpty()) {
+                out.append("\\part{Use cases}\n");
+            }
             report.sections().forEach(section -> appendSection(out, section));
         }
+        if (hasAdrs) {
+            if (!report.sections().isEmpty()) {
+                out.append("\\newpage\n");
+            }
+            out.append("\\part{Architecture decision records}\n");
+            report.adrs().forEach(adr -> appendAdr(out, adr, report.adrs()));
+        }
         return out.append("\\end{document}\n").toString();
+    }
+
+    private void appendAdr(StringBuilder out, Adr adr, List<Adr> all) {
+        Adr.Details details = adr.getDetails();
+        String heading = label(adr) + ": " + escape(details.title());
+        // Unnumbered: the ADR number is its identifier, a section number next to it would only confuse
+        out.append("\\section*{").append(heading).append("}\n")
+                .append("\\addcontentsline{toc}{section}{").append(heading).append("}\n");
+
+        String status = details.status().name().charAt(0) + details.status().name().substring(1).toLowerCase(Locale.ROOT);
+        if (details.supersededById() != null) {
+            status += all.stream()
+                    .filter(other -> other.getId().equals(details.supersededById()))
+                    .findFirst()
+                    .map(other -> " by " + label(other))
+                    .orElse("");
+        }
+        field(out, "Status", status);
+        field(out, "Date", details.decidedOn().toString());
+        markdownField(out, "Context", details.context());
+        markdownField(out, "Decision", details.decision());
+        markdownField(out, "Consequences", details.consequences());
+    }
+
+    private static String label(Adr adr) {
+        return String.format(Locale.ROOT, "ADR-%03d", adr.getNumber());
     }
 
     private void appendSection(StringBuilder out, ProjectReport.Section section) {
@@ -62,14 +103,18 @@ public class LatexReportRenderer implements ReportRendererPort {
         field(out, "Scope", details.scope());
         field(out, "Level", details.level());
         field(out, "Estimated effort", details.effortTimeHours() + " h");
-        field(out, "Preconditions", details.flowPreconditions());
-        field(out, "Brief course of action", details.flowBriefCourseAction());
-        field(out, "Postconditions", details.flowPostconditions());
+        markdownField(out, "Preconditions", details.flowPreconditions());
+        markdownField(out, "Brief course of action", details.flowBriefCourseAction());
+        markdownField(out, "Postconditions", details.flowPostconditions());
         appendTasks(out, section.tasks());
     }
 
     private void field(StringBuilder out, String label, String value) {
         out.append("\\subsection*{").append(label).append("}\n").append(paragraphs(value)).append("\n\n");
+    }
+
+    private void markdownField(StringBuilder out, String label, String value) {
+        out.append("\\subsection*{").append(label).append("}\n").append(LatexMarkdown.toLatex(value)).append("\n\n");
     }
 
     private void appendTasks(StringBuilder out, List<Task> tasks) {

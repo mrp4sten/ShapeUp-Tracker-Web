@@ -1,8 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, of, throwError } from 'rxjs';
+import { AdrsApi } from '../api/adrs.api';
 import { ExportFormat, ProjectsApi } from '../api/projects.api';
 import { TasksApi } from '../api/tasks.api';
 import { UseCasesApi } from '../api/use-cases.api';
+import { Adr, AdrInput } from '../models/adr';
 import { Project, ProjectInput } from '../models/project';
 import { Task, TaskInput } from '../models/task';
 import { UseCase, UseCaseInput } from '../models/use-case';
@@ -141,6 +143,47 @@ export class InMemoryTasksApi extends InMemory implements TasksApi {
     });
   }
 }
+
+export class InMemoryAdrsApi extends InMemory implements AdrsApi {
+  adrs: Adr[] = [];
+
+  listByProject(projectId: number) {
+    return this.respond(() => this.adrs.filter((a) => a.projectId === projectId));
+  }
+  get(id: number) {
+    return this.respond(() => this.adrs.find((a) => a.id === id)!);
+  }
+  create(projectId: number, input: AdrInput) {
+    return this.respond(() => {
+      const number = Math.max(0, ...this.adrs.filter((a) => a.projectId === projectId).map((a) => a.number)) + 1;
+      const adr = { id: this.nextId++, projectId, number, ...input, createdAt: NOW, updatedAt: NOW };
+      this.adrs.push(adr);
+      return adr;
+    });
+  }
+  update(id: number, input: AdrInput) {
+    return this.respond(() => {
+      const index = this.adrs.findIndex((a) => a.id === id);
+      this.adrs[index] = { ...this.adrs[index], ...input };
+      return this.adrs[index];
+    });
+  }
+  delete(id: number) {
+    return this.respond(() => {
+      this.adrs = this.adrs.filter((a) => a.id !== id);
+    });
+  }
+}
+
+export const sampleAdrInput: AdrInput = {
+  title: 'Use Keycloak',
+  status: 'ACCEPTED',
+  decidedOn: '2026-01-15',
+  context: 'Several users',
+  decision: 'Delegate authentication',
+  consequences: 'One more service',
+  supersededById: null,
+};
 
 export const sampleUseCaseInput: UseCaseInput = {
   name: 'Pay an invoice',
