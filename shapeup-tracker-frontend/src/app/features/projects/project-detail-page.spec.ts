@@ -24,7 +24,7 @@ describe('ProjectDetailPage', () => {
   let fixture: ComponentFixture<ProjectDetailPage>;
   const el = () => fixture.nativeElement as HTMLElement;
 
-  async function render(id = '1', tab?: 'use-cases' | 'adrs') {
+  async function render(id = '1', tab?: 'pitch' | 'use-cases' | 'adrs') {
     fixture = TestBed.createComponent(ProjectDetailPage);
     fixture.componentRef.setInput('id', id);
     fixture.componentRef.setInput('tab', tab);
@@ -143,7 +143,7 @@ describe('ProjectDetailPage', () => {
     const overview = await harness.navigateByUrl('/projects/1', ProjectDetailPage);
     const load = vi.spyOn(projects, 'get');
 
-    for (const url of ['/projects/1/use-cases', '/projects/1/adrs', '/projects/1']) {
+    for (const url of ['/projects/1/pitch', '/projects/1/use-cases', '/projects/1/adrs', '/projects/1']) {
       expect(await harness.navigateByUrl(url, ProjectDetailPage)).toBe(overview);
     }
     expect(load).not.toHaveBeenCalled();
@@ -160,5 +160,23 @@ describe('ProjectDetailPage', () => {
     await render('1', 'adrs');
     expect(el().querySelector<HTMLElement>('app-adr-section')!.hidden).toBe(false);
     expect(el().textContent).not.toContain('Hill chart');
+  });
+
+  it('writes the pitch and counts the parts that are done', async () => {
+    await render('1', 'pitch');
+    expect(el().textContent).toContain('Pitch 0/4');
+    [...el().querySelectorAll('button')].find((b) => b.textContent === 'Edit pitch')!.click();
+    await fixture.whenStable();
+
+    const all = el().querySelectorAll<HTMLTextAreaElement>('app-pitch-section textarea');
+    all[3].value = '- No mobile app';
+    all[3].dispatchEvent(new Event('input'));
+    el().querySelector('app-pitch-section form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    expect(projects.projects[0].pitch.noGos).toBe('- No mobile app');
+    expect(el().querySelector('app-pitch-section form')).toBeNull();
+    expect(el().querySelector('app-pitch-section li')?.textContent).toContain('No mobile app');
+    expect(el().textContent).toContain('Pitch 1/4');
   });
 });

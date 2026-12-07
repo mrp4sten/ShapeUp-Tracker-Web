@@ -1,11 +1,11 @@
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Observable, forkJoin, of } from 'rxjs';
 import { blobErrorMessage, errorMessage } from '../../core/api/error-message';
 import { ExportFormat, ProjectsApi } from '../../core/api/projects.api';
 import { TasksApi } from '../../core/api/tasks.api';
 import { UseCasesApi } from '../../core/api/use-cases.api';
-import { Project, ProjectInput } from '../../core/models/project';
+import { Pitch, Project, ProjectInput, writtenParts } from '../../core/models/project';
 import { Task, averageProgress, isCompleted } from '../../core/models/task';
 import { UseCase, UseCaseInput } from '../../core/models/use-case';
 import { Alert } from '../../shared/alert';
@@ -14,11 +14,12 @@ import { ProgressBar } from '../../shared/progress-bar';
 import { TaskHill } from '../../shared/task-hill';
 import { AdrSection } from '../adrs/adr-section';
 import { UseCaseForm } from '../use-cases/use-case-form';
+import { PitchSection } from './pitch-section';
 import { ProjectForm } from './project-form';
 
 @Component({
   selector: 'app-project-detail-page',
-  imports: [RouterLink, RouterLinkActive, Alert, ProjectForm, UseCaseForm, TaskHill, ProgressBar, AdrSection],
+  imports: [RouterLink, RouterLinkActive, Alert, ProjectForm, UseCaseForm, TaskHill, ProgressBar, AdrSection, PitchSection],
   template: `
     <a class="text-sm text-accent hover:underline" routerLink="/projects">← Projects</a>
 
@@ -58,7 +59,7 @@ import { ProjectForm } from './project-form';
             routerLinkActive="!border-accent !text-ink"
             ariaCurrentWhenActive="page"
             [routerLinkActiveOptions]="{ exact: true }"
-            >{{ item.label }}</a
+            >{{ item.label }}{{ item.label === 'Pitch' ? ' ' + written(p) + '/4' : '' }}</a
           >
         }
       </nav>
@@ -80,6 +81,9 @@ import { ProjectForm } from './project-form';
         <app-task-hill [tasks]="tasks()" [groups]="useCaseNames()" (taskUpdated)="replaceTask($event)" (failed)="error.set($event)" />
       </section>
       }
+
+      <!-- Hidden instead of removed, so a half-written pitch survives a tab change -->
+      <app-pitch-section class="block" [hidden]="tab() !== 'pitch'" [project]="p" [busy]="saving()" (saved)="savePitch($event)" />
 
       @if (tab() === 'use-cases') {
       <section>
@@ -126,13 +130,19 @@ export class ProjectDetailPage implements OnInit {
   /** Bound from the route parameter. */
   readonly id = input.required<string>();
   /** Bound from the route parameter. Without it the overview is shown. */
-  readonly tab = input<'use-cases' | 'adrs'>();
+  readonly tab = input<'pitch' | 'use-cases' | 'adrs'>();
 
   protected readonly tabs = [
     { label: 'Overview', path: [] as string[] },
+    { label: 'Pitch', path: ['pitch'] },
     { label: 'Use cases', path: ['use-cases'] },
     { label: 'ADRs', path: ['adrs'] },
   ];
+
+  private readonly pitchSection = viewChild(PitchSection);
+  protected written(project: Project) {
+    return writtenParts(project.pitch);
+  }
 
   private readonly projects = inject(ProjectsApi);
   private readonly useCaseApi = inject(UseCasesApi);
@@ -205,6 +215,13 @@ export class ProjectDetailPage implements OnInit {
     this.run(this.projects.update(this.project()!.id, input), (updated) => {
       this.project.set(updated);
       this.editing.set(false);
+    });
+  }
+
+  protected savePitch(pitch: Pitch) {
+    this.run(this.projects.updatePitch(this.project()!.id, pitch), (updated) => {
+      this.project.set(updated);
+      this.pitchSection()?.editing.set(false);
     });
   }
 

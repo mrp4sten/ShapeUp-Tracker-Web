@@ -5,7 +5,7 @@ import { ExportFormat, ProjectsApi } from '../api/projects.api';
 import { TasksApi } from '../api/tasks.api';
 import { UseCasesApi } from '../api/use-cases.api';
 import { Adr, AdrInput } from '../models/adr';
-import { Project, ProjectInput } from '../models/project';
+import { Pitch, Project, ProjectInput } from '../models/project';
 import { Task, TaskInput } from '../models/task';
 import { UseCase, UseCaseInput } from '../models/use-case';
 
@@ -43,7 +43,7 @@ export class InMemoryProjectsApi extends InMemory implements ProjectsApi {
   }
   create(input: ProjectInput) {
     return this.respond(() => {
-      const project = { id: this.nextId++, ...input, createdAt: NOW, updatedAt: NOW };
+      const project = { id: this.nextId++, ...input, pitch: { problem: '', solution: '', rabbitHoles: '', noGos: '' }, createdAt: NOW, updatedAt: NOW };
       this.projects.push(project);
       return project;
     });
@@ -52,6 +52,13 @@ export class InMemoryProjectsApi extends InMemory implements ProjectsApi {
     return this.respond(() => {
       const index = this.projects.findIndex((p) => p.id === id);
       this.projects[index] = { ...this.projects[index], ...input };
+      return this.projects[index];
+    });
+  }
+  updatePitch(id: number, pitch: Pitch) {
+    return this.respond(() => {
+      const index = this.projects.findIndex((p) => p.id === id);
+      this.projects[index] = { ...this.projects[index], pitch };
       return this.projects[index];
     });
   }
