@@ -1,10 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { routes } from '../../app.routes';
 import { vi } from 'vitest';
+import { AdrsApi } from '../../core/api/adrs.api';
 import { ProjectsApi } from '../../core/api/projects.api';
 import { TasksApi } from '../../core/api/tasks.api';
 import { UseCasesApi } from '../../core/api/use-cases.api';
 import {
+  InMemoryAdrsApi,
   InMemoryProjectsApi,
   InMemoryTasksApi,
   InMemoryUseCasesApi,
@@ -20,9 +24,10 @@ describe('ProjectDetailPage', () => {
   let fixture: ComponentFixture<ProjectDetailPage>;
   const el = () => fixture.nativeElement as HTMLElement;
 
-  async function render(id = '1') {
+  async function render(id = '1', tab?: 'use-cases' | 'adrs') {
     fixture = TestBed.createComponent(ProjectDetailPage);
     fixture.componentRef.setInput('id', id);
+    fixture.componentRef.setInput('tab', tab);
     await fixture.whenStable();
   }
 
@@ -32,10 +37,11 @@ describe('ProjectDetailPage', () => {
     projects.create({ name: 'Billing', appetiteWeeks: 6 }).subscribe();
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([]),
+        provideRouter(routes, withComponentInputBinding()),
         { provide: ProjectsApi, useValue: projects },
         { provide: UseCasesApi, useValue: useCases },
         { provide: TasksApi, useValue: new InMemoryTasksApi() },
+        { provide: AdrsApi, useValue: new InMemoryAdrsApi() },
       ],
     });
   });
@@ -43,7 +49,7 @@ describe('ProjectDetailPage', () => {
   it('shows the project with its use cases and total effort', async () => {
     useCases.create(1, sampleUseCaseInput).subscribe();
     useCases.create(1, { ...sampleUseCaseInput, name: 'Refund', effortTimeHours: 4 }).subscribe();
-    await render();
+    await render('1', 'use-cases');
 
     expect(el().textContent).toContain('Billing');
     expect(el().textContent).toContain('Pay an invoice');
@@ -87,7 +93,7 @@ describe('ProjectDetailPage', () => {
   });
 
   it('adds a use case', async () => {
-    await render();
+    await render('1', 'use-cases');
     [...el().querySelectorAll('button')].find((b) => b.textContent === 'Add use case')!.click();
     await fixture.whenStable();
 
@@ -126,7 +132,33 @@ describe('ProjectDetailPage', () => {
 
     expect(el().textContent).toContain('1 / 2');
     expect(el().textContent).toContain('50%');
-    expect(el().textContent).toContain('1 of 2 tasks completed');
     expect(el().querySelectorAll('[role=slider]').length).toBe(2);
+
+    await render('1', 'use-cases');
+    expect(el().textContent).toContain('1 of 2 tasks completed');
+  });
+
+  it('keeps the page when moving between tabs', async () => {
+    const harness = await RouterTestingHarness.create();
+    const overview = await harness.navigateByUrl('/projects/1', ProjectDetailPage);
+    const load = vi.spyOn(projects, 'get');
+
+    for (const url of ['/projects/1/use-cases', '/projects/1/adrs', '/projects/1']) {
+      expect(await harness.navigateByUrl(url, ProjectDetailPage)).toBe(overview);
+    }
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('keeps each section on its own screen', async () => {
+    useCases.create(1, sampleUseCaseInput).subscribe();
+
+    await render();
+    expect(el().textContent).toContain('Hill chart');
+    expect(el().textContent).not.toContain('Pay an invoice');
+    expect(el().querySelector<HTMLElement>('app-adr-section')!.hidden).toBe(true);
+
+    await render('1', 'adrs');
+    expect(el().querySelector<HTMLElement>('app-adr-section')!.hidden).toBe(false);
+    expect(el().textContent).not.toContain('Hill chart');
   });
 });

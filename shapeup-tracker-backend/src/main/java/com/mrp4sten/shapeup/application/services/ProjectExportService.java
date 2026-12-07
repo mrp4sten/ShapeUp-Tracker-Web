@@ -1,5 +1,6 @@
 package com.mrp4sten.shapeup.application.services;
 
+import com.mrp4sten.shapeup.application.ports.in.AdrUseCase;
 import com.mrp4sten.shapeup.application.ports.in.ProjectExportUseCase;
 import com.mrp4sten.shapeup.application.ports.in.ProjectUseCase;
 import com.mrp4sten.shapeup.application.ports.in.TaskUseCase;
@@ -20,6 +21,7 @@ public class ProjectExportService implements ProjectExportUseCase {
     private final ProjectUseCase projects;
     private final UseCaseUseCase useCases;
     private final TaskUseCase tasks;
+    private final AdrUseCase adrs;
     private final ReportRendererPort renderer;
     private final PdfCompilerPort compiler;
 
@@ -37,8 +39,9 @@ public class ProjectExportService implements ProjectExportUseCase {
 
     private ProjectReport report(Integer projectId) {
         Project project = projects.getById(projectId);
-        return new ProjectReport(project, useCases.getAllByProject(projectId).stream()
+        var sections = useCases.getAllByProject(projectId).stream()
                 .map(useCase -> new ProjectReport.Section(useCase, tasks.getAllByUseCase(useCase.getId())))
-                .toList());
+                .toList();
+        return new ProjectReport(project, sections, adrs.getAllByProject(projectId));
     }
 }

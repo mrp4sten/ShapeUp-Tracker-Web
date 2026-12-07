@@ -11,6 +11,8 @@ tags:
     description: Manage the use cases that make up a project
   - name: Tasks
     description: Manage the tasks that make up a use case
+  - name: ADRs
+    description: Manage a project's architecture decision records
   - name: Export
     description: Download a project's documentation
 
@@ -101,7 +103,7 @@ paths:
       tags: [Projects]
       operationId: deleteProject
       summary: Delete a project
-      description: Also deletes the project's use cases and tasks.
+      description: Also deletes the project's use cases, tasks and ADRs.
       responses:
         "204":
           description: Project deleted
@@ -115,7 +117,7 @@ paths:
       tags: [Export]
       operationId: exportProjectLatex
       summary: Export a project as LaTeX
-      description: All use cases of the project with their tasks.
+      description: All use cases of the project with their tasks, and its ADRs.
       responses:
         "200":
           description: The document, as an attachment
@@ -134,7 +136,7 @@ paths:
       tags: [Export]
       operationId: exportProjectPdf
       summary: Export a project as PDF
-      description: All use cases of the project with their tasks.
+      description: All use cases of the project with their tasks, and its ADRs.
       responses:
         "200":
           description: The document, as an attachment
@@ -369,6 +371,102 @@ paths:
         "404":
           $ref: "#/components/responses/TaskNotFound"
 
+  /projects/{projectId}/adrs:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdInPath"
+    get:
+      tags: [ADRs]
+      operationId: listAdrs
+      summary: List the ADRs of a project
+      description: Returns the project's ADRs, ordered by number.
+      responses:
+        "200":
+          description: The project's ADRs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdrResponse"
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+    post:
+      tags: [ADRs]
+      operationId: createAdr
+      summary: Create an ADR in a project
+      description: The server assigns the next number of the project.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdrRequest"
+      responses:
+        "201":
+          description: ADR created
+          headers:
+            Location:
+              description: URI of the created ADR
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdrResponse"
+        "400":
+          $ref: "#/components/responses/InvalidData"
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+
+  /adrs/{id}:
+    parameters:
+      - $ref: "#/components/parameters/AdrId"
+    get:
+      tags: [ADRs]
+      operationId: getAdr
+      summary: Get an ADR
+      responses:
+        "200":
+          description: The ADR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdrResponse"
+        "404":
+          $ref: "#/components/responses/AdrNotFound"
+    put:
+      tags: [ADRs]
+      operationId: updateAdr
+      summary: Replace an ADR
+      description: The ADR keeps its project and number. Omitting supersededById clears it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdrRequest"
+      responses:
+        "200":
+          description: ADR updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdrResponse"
+        "400":
+          $ref: "#/components/responses/InvalidData"
+        "404":
+          $ref: "#/components/responses/AdrNotFound"
+    delete:
+      tags: [ADRs]
+      operationId: deleteAdr
+      summary: Delete an ADR
+      responses:
+        "204":
+          description: ADR deleted
+        "404":
+          $ref: "#/components/responses/AdrNotFound"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -377,7 +475,7 @@ components:
       bearerFormat: JWT
       description: >-
         Access token issued by Keycloak (realm `shapeup`). Every call needs it. Each project belongs to the
-        user in the token; other users' projects, use cases and tasks answer 404.
+        user in the token; other users' projects, use cases, tasks and ADRs answer 404.
   parameters:
     ProjectIdInPath:
       name: projectId
@@ -415,6 +513,15 @@ components:
         type: integer
         format: int32
         example: 1
+    AdrId:
+      name: id
+      in: path
+      required: true
+      description: ADR id
+      schema:
+        type: integer
+        format: int32
+        example: 1
     ProjectId:
       name: id
       in: path
@@ -434,6 +541,12 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
     UseCaseNotFound:
       description: Use case not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    AdrNotFound:
+      description: ADR not found
       content:
         application/json:
           schema:
@@ -654,6 +767,91 @@ components:
         assignedTo:
           type: string
           nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    AdrStatus:
+      type: string
+      enum: [PROPOSED, ACCEPTED, REJECTED, DEPRECATED, SUPERSEDED]
+
+    AdrRequest:
+      type: object
+      description: Data sent when creating or replacing an ADR. Text values are trimmed and cannot be blank.
+      required: [title, status, decidedOn, context, decision, consequences]
+      properties:
+        title:
+          type: string
+          maxLength: 150
+          example: Use Keycloak for authentication
+        status:
+          $ref: "#/components/schemas/AdrStatus"
+        decidedOn:
+          type: string
+          format: date
+          description: Date of the decision, or of the proposal
+          example: "2026-01-15"
+        context:
+          type: string
+          example: Several people need their own accounts
+        decision:
+          type: string
+          example: Delegate authentication to Keycloak
+        consequences:
+          type: string
+          example: One more service to run
+        supersededById:
+          type: integer
+          format: int32
+          nullable: true
+          description: Id of the ADR of the same project that replaces this one. Only with status SUPERSEDED.
+
+    AdrResponse:
+      type: object
+      description: A stored ADR
+      required: [id, projectId, number, title, status, decidedOn, context, decision, consequences, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int32
+          example: 1
+        projectId:
+          type: integer
+          format: int32
+          example: 1
+        number:
+          type: integer
+          format: int32
+          description: Position of the ADR inside its project
+          example: 1
+        title:
+          type: string
+          maxLength: 150
+          example: Use Keycloak for authentication
+        status:
+          $ref: "#/components/schemas/AdrStatus"
+        decidedOn:
+          type: string
+          format: date
+          description: Date of the decision, or of the proposal
+          example: "2026-01-15"
+        context:
+          type: string
+          example: Several people need their own accounts
+        decision:
+          type: string
+          example: Delegate authentication to Keycloak
+        consequences:
+          type: string
+          example: One more service to run
+        supersededById:
+          type: integer
+          format: int32
+          nullable: true
+          description: Id of the ADR of the same project that replaces this one. Only with status SUPERSEDED.
         createdAt:
           type: string
           format: date-time

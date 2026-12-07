@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { HttpAdrsApi } from './adrs.api';
 import { API_BASE_URL } from './api-base-url';
 import { HttpProjectsApi } from './projects.api';
 import { HttpTasksApi } from './tasks.api';
@@ -20,6 +21,7 @@ describe('HTTP API adapters', () => {
         HttpProjectsApi,
         HttpUseCasesApi,
         HttpTasksApi,
+        HttpAdrsApi,
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -35,6 +37,17 @@ describe('HTTP API adapters', () => {
     }
     req.flush(null);
   }
+
+  it('ADRs', () => {
+    const api = TestBed.inject(HttpAdrsApi);
+
+    api.listByProject(1).subscribe();
+    expectCall('GET', '/projects/1/adrs');
+    api.get(2).subscribe();
+    expectCall('GET', '/adrs/2');
+    api.delete(2).subscribe();
+    expectCall('DELETE', '/adrs/2');
+  });
 
   it('projects', () => {
     const api = TestBed.inject(HttpProjectsApi);

@@ -4,11 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mrp4sten.shapeup.domain.model.Adr;
+import com.mrp4sten.shapeup.domain.model.AdrStatus;
 import com.mrp4sten.shapeup.domain.model.Project;
 import com.mrp4sten.shapeup.domain.model.ProjectReport;
 import com.mrp4sten.shapeup.domain.model.Task;
 import com.mrp4sten.shapeup.domain.model.UseCase;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -37,7 +40,7 @@ class LatexReportRendererTest {
         var useCase = UseCase.restore(1, 1, details, Instant.EPOCH, Instant.EPOCH);
 
         String latex = renderer.render(new ProjectReport(project("P"),
-                List.of(new ProjectReport.Section(useCase, List.of()))));
+                List.of(new ProjectReport.Section(useCase, List.of())), List.of()));
 
         assertFalse(latex.contains("\\input{"));
         assertTrue(latex.contains("{}line one\n\n{}line two"));
@@ -51,7 +54,7 @@ class LatexReportRendererTest {
         var task = Task.restore(1, 1, "Build form", "Fields", "Ana", 40, "#3987e5", Instant.EPOCH, Instant.EPOCH);
 
         String latex = renderer.render(new ProjectReport(project("Billing"),
-                List.of(new ProjectReport.Section(useCase, List.of(task)))));
+                List.of(new ProjectReport.Section(useCase, List.of(task))), List.of()));
 
         assertTrue(latex.contains("\\section{Pay}"));
         assertTrue(latex.contains("{}Build form\\newline{\\small Fields} & Ana & 40\\% \\\\"));
@@ -59,8 +62,26 @@ class LatexReportRendererTest {
     }
 
     @Test
+    void documentsAdrsAndWhatSupersededThem() {
+        var old = adr(10, 1, "Use #sessions", AdrStatus.SUPERSEDED, 11);
+        var current = adr(11, 2, "Use tokens", AdrStatus.ACCEPTED, null);
+
+        String latex = renderer.render(new ProjectReport(project("P"), List.of(), List.of(old, current)));
+
+        assertTrue(latex.contains("\\part{Architecture decision records}"));
+        assertTrue(latex.contains("\\section*{ADR-001: Use \\#sessions}"));
+        assertTrue(latex.contains("{}Superseded by ADR-{}002"));
+        assertTrue(latex.contains("{}Accepted"));
+    }
+
+    private static Adr adr(int id, int number, String title, AdrStatus status, Integer supersededById) {
+        var details = Adr.Details.of(title, status, LocalDate.of(2026, 1, 15), "c", "d", "q", supersededById);
+        return Adr.restore(id, 1, number, details, Instant.EPOCH, Instant.EPOCH);
+    }
+
+    @Test
     void handlesAProjectWithoutUseCases() {
-        String latex = renderer.render(new ProjectReport(project("Empty"), List.of()));
+        String latex = renderer.render(new ProjectReport(project("Empty"), List.of(), List.of()));
 
         assertTrue(latex.contains("no use cases yet"));
         assertTrue(latex.endsWith("\\end{document}\n"));

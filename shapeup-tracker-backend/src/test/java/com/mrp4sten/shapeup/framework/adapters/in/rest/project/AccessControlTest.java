@@ -66,6 +66,10 @@ class AccessControlTest {
         given().contentType(ContentType.JSON).body("{\"progress\":50}")
                 .when().put("/tasks/" + ids[2] + "/progress").then().statusCode(404);
         given().when().delete("/tasks/" + ids[2]).then().statusCode(404);
+
+        given().when().get("/projects/" + ids[0] + "/adrs").then().statusCode(404);
+        given().when().get("/adrs/" + ids[3]).then().statusCode(404);
+        given().when().delete("/adrs/" + ids[3]).then().statusCode(404);
     }
 
     private int createAsAlice() {
@@ -83,7 +87,11 @@ class AccessControlTest {
                     VALUES ('UC', 'a', 's', 'l', 'p', 'q', 'c', 1, %d) RETURNING id""".formatted(project));
             int task = insert("INSERT INTO objects.tasks (name, color, use_case_id) VALUES ('T', '#3987e5', "
                     + useCase + ") RETURNING id");
-            return new int[] {project, useCase, task};
+            int adr = insert("""
+                    INSERT INTO objects.adrs (project_id, number, title, status, decided_on, context, decision,
+                        consequences)
+                    VALUES (%d, 1, 'A', 'ACCEPTED', CURRENT_DATE, 'c', 'd', 'q') RETURNING id""".formatted(project));
+            return new int[] {project, useCase, task, adr};
         } catch (SQLException e) {
             throw new IllegalStateException(e);
         }

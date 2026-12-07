@@ -8,6 +8,7 @@ import { UseCasesApi } from '../../core/api/use-cases.api';
 import { Task, TaskInput, averageProgress, isCompleted } from '../../core/models/task';
 import { UseCase, UseCaseInput } from '../../core/models/use-case';
 import { Alert } from '../../shared/alert';
+import { MarkdownText } from '../../shared/markdown-text';
 import { ProgressBar } from '../../shared/progress-bar';
 import { TaskHill } from '../../shared/task-hill';
 import { TaskForm } from '../tasks/task-form';
@@ -15,10 +16,10 @@ import { UseCaseForm } from './use-case-form';
 
 @Component({
   selector: 'app-use-case-detail-page',
-  imports: [RouterLink, NgTemplateOutlet, Alert, UseCaseForm, TaskForm, TaskHill, ProgressBar],
+  imports: [RouterLink, NgTemplateOutlet, Alert, UseCaseForm, TaskForm, TaskHill, ProgressBar, MarkdownText],
   template: `
     @if (useCase(); as u) {
-      <a class="text-sm text-accent hover:underline" [routerLink]="['/projects', u.projectId]">← Project</a>
+      <a class="text-sm text-accent hover:underline" [routerLink]="['/projects', u.projectId, 'use-cases']">← Use cases</a>
     } @else {
       <a class="text-sm text-accent hover:underline" routerLink="/projects">← Projects</a>
     }
@@ -44,11 +45,11 @@ import { UseCaseForm } from './use-case-form';
           </div>
         </header>
 
-        <dl class="card mb-8 grid gap-4 text-sm sm:grid-cols-2">
+        <dl class="card mb-8 space-y-4 text-sm">
           <div><dt class="font-medium">Actors</dt><dd class="text-ink-2">{{ u.actors }}</dd></div>
-          <div><dt class="font-medium">Preconditions</dt><dd class="text-ink-2">{{ u.flowPreconditions }}</dd></div>
-          <div><dt class="font-medium">Postconditions</dt><dd class="text-ink-2">{{ u.flowPostconditions }}</dd></div>
-          <div><dt class="font-medium">Course of action</dt><dd class="text-ink-2">{{ u.flowBriefCourseAction }}</dd></div>
+          <div><dt class="font-medium">Preconditions</dt><dd class="text-ink-2"><app-markdown-text [text]="u.flowPreconditions" /></dd></div>
+          <div><dt class="font-medium">Postconditions</dt><dd class="text-ink-2"><app-markdown-text [text]="u.flowPostconditions" /></dd></div>
+          <div><dt class="font-medium">Course of action</dt><dd class="text-ink-2"><app-markdown-text [text]="u.flowBriefCourseAction" /></dd></div>
         </dl>
       }
 
@@ -186,7 +187,7 @@ export class UseCaseDetailPage implements OnInit {
     if (!confirm(`Delete "${useCase.name}" and its tasks?`)) {
       return;
     }
-    this.run(this.useCases.delete(useCase.id), () => this.router.navigate(['/projects', useCase.projectId]));
+    this.run(this.useCases.delete(useCase.id), () => this.router.navigate(['/projects', useCase.projectId, 'use-cases']));
   }
 
   protected addTask(input: TaskInput) {
