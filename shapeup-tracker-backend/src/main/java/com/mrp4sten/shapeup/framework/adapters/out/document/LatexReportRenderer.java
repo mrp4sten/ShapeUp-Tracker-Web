@@ -2,6 +2,7 @@ package com.mrp4sten.shapeup.framework.adapters.out.document;
 
 import com.mrp4sten.shapeup.application.ports.out.ReportRendererPort;
 import com.mrp4sten.shapeup.domain.model.Adr;
+import com.mrp4sten.shapeup.domain.model.Pitch;
 import com.mrp4sten.shapeup.domain.model.ProjectReport;
 import com.mrp4sten.shapeup.domain.model.Task;
 import com.mrp4sten.shapeup.domain.model.UseCase;
@@ -47,12 +48,15 @@ public class LatexReportRenderer implements ReportRendererPort {
                 .append(" \\quad \\textbf{Use cases:} ").append(report.sections().size())
                 .append(" \\quad \\textbf{Estimated effort:} ").append(hours).append(" h\n\n");
 
+        appendPitch(out, report.project().getPitch());
+
         boolean hasAdrs = !report.adrs().isEmpty();
         if (report.sections().isEmpty()) {
             out.append("This project has no use cases yet.\n\n");
         }
         if (!report.sections().isEmpty() || hasAdrs) {
-            out.append("\\tableofcontents\n\\newpage\n");
+            // The pitch reads on its own, so the detail starts on a fresh page
+            out.append("\\newpage\n\\tableofcontents\n\\newpage\n");
             // Parts only help when there are two kinds of content to tell apart
             if (hasAdrs && !report.sections().isEmpty()) {
                 out.append("\\part{Use cases}\n");
@@ -67,6 +71,18 @@ public class LatexReportRenderer implements ReportRendererPort {
             report.adrs().forEach(adr -> appendAdr(out, adr, report.adrs()));
         }
         return out.append("\\end{document}\n").toString();
+    }
+
+    private void appendPitch(StringBuilder out, Pitch pitch) {
+        out.append("\\section*{Problem}\n").append(pitchText(pitch.problem()))
+                .append("\\section*{Solution}\n").append(pitchText(pitch.solution()))
+                .append("\\section*{Risks and boundaries}\n")
+                .append("\\subsection*{Rabbit holes}\n").append(pitchText(pitch.rabbitHoles()))
+                .append("\\subsection*{No-gos}\n").append(pitchText(pitch.noGos()));
+    }
+
+    private static String pitchText(String value) {
+        return (value.isEmpty() ? "\\emph{Not defined yet.}" : LatexMarkdown.toLatex(value)) + "\n\n";
     }
 
     private void appendAdr(StringBuilder out, Adr adr, List<Adr> all) {

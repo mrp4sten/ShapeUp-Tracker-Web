@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mrp4sten.shapeup.domain.model.Pitch;
 import com.mrp4sten.shapeup.domain.model.Adr;
 import com.mrp4sten.shapeup.domain.model.AdrStatus;
 import com.mrp4sten.shapeup.domain.model.Project;
@@ -20,7 +21,7 @@ class LatexReportRendererTest {
     private final LatexReportRenderer renderer = new LatexReportRenderer();
 
     private static Project project(String name) {
-        return Project.restore(1, "alice", name, 6, Instant.EPOCH, Instant.EPOCH);
+        return Project.restore(1, "alice", name, 6, Pitch.EMPTY, Instant.EPOCH, Instant.EPOCH);
     }
 
     @Test
@@ -85,5 +86,19 @@ class LatexReportRendererTest {
 
         assertTrue(latex.contains("no use cases yet"));
         assertTrue(latex.endsWith("\\end{document}\n"));
+    }
+
+    @Test
+    void startsWithThePitchAndMarksWhatIsMissing() {
+        var pitch = new Pitch("Invoices are late", "", "- tax \\input{x}", "  ");
+        var project = Project.restore(1, "alice", "P", 6, pitch, Instant.EPOCH, Instant.EPOCH);
+
+        String latex = renderer.render(new ProjectReport(project, List.of(), List.of()));
+
+        assertTrue(latex.contains("\\section*{Problem}\n{}Invoices are late"));
+        assertTrue(latex.contains("\\section*{Solution}\n\\emph{Not defined yet.}"));
+        assertTrue(latex.contains("\\subsection*{No-{}gos}") || latex.contains("\\subsection*{No-gos}"));
+        assertTrue(latex.contains("\\begin{itemize}"));
+        assertFalse(latex.contains("\\input{"));
     }
 }

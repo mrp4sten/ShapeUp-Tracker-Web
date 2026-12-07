@@ -6,6 +6,7 @@ import com.mrp4sten.shapeup.application.ports.in.ProjectUseCase;
 import com.mrp4sten.shapeup.application.ports.out.CurrentUserPort;
 import com.mrp4sten.shapeup.application.ports.out.ProjectRepositoryPort;
 import com.mrp4sten.shapeup.domain.exception.ProjectNotFoundException;
+import com.mrp4sten.shapeup.domain.model.Pitch;
 import com.mrp4sten.shapeup.domain.model.Project;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -42,6 +43,14 @@ public class ProjectService implements ProjectUseCase {
     public Project update(Integer id, String name, Integer appetiteWeeks) {
         Project project = getById(id);
         project.update(name, appetiteWeeks);
+        return repository.save(project);
+    }
+
+    @Override
+    @Transactional
+    public Project updatePitch(Integer id, Pitch pitch) {
+        Project project = getById(id);
+        project.writePitch(pitch);
         return repository.save(project);
     }
 

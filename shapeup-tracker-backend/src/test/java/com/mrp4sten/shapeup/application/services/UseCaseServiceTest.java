@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.mrp4sten.shapeup.domain.model.Pitch;
 import com.mrp4sten.shapeup.application.ports.out.CurrentUserPort;
 import com.mrp4sten.shapeup.application.ports.out.ProjectRepositoryPort;
 import com.mrp4sten.shapeup.application.ports.out.UseCaseRepositoryPort;
@@ -46,7 +47,7 @@ class UseCaseServiceTest {
 
     private void projectOf(int id, String owner) {
         when(projects.findById(id))
-                .thenReturn(Optional.of(Project.restore(id, owner, "P", 1, Instant.EPOCH, Instant.EPOCH)));
+                .thenReturn(Optional.of(Project.restore(id, owner, "P", 1, Pitch.EMPTY, Instant.EPOCH, Instant.EPOCH)));
     }
 
     @Test
