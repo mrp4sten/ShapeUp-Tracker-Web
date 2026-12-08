@@ -2,6 +2,7 @@ package com.mrp4sten.shapeup.framework.adapters.out.persistence;
 
 import com.mrp4sten.shapeup.application.ports.out.ProjectRepositoryPort;
 import com.mrp4sten.shapeup.domain.exception.ProjectNotFoundException;
+import com.mrp4sten.shapeup.domain.model.Pitch;
 import com.mrp4sten.shapeup.domain.model.Project;
 import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -30,6 +31,10 @@ public class ProjectPersistenceAdapter implements ProjectRepositoryPort {
         }
         entity.setName(project.getName());
         entity.setAppetite(Duration.ofDays(project.getAppetiteWeeks() * 7L));
+        entity.setProblem(project.getPitch().problem());
+        entity.setSolution(project.getPitch().solution());
+        entity.setRabbitHoles(project.getPitch().rabbitHoles());
+        entity.setNoGos(project.getPitch().noGos());
 
         if (project.getId() == null) {
             repository.persist(entity);
@@ -60,6 +65,7 @@ public class ProjectPersistenceAdapter implements ProjectRepositoryPort {
                 entity.getOwnerId(),
                 entity.getName(),
                 toWeeks(entity.getAppetite()),
+                new Pitch(entity.getProblem(), entity.getSolution(), entity.getRabbitHoles(), entity.getNoGos()),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt());
     }

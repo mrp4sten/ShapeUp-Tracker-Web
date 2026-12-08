@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.mrp4sten.shapeup.domain.model.Pitch;
 import com.mrp4sten.shapeup.application.ports.out.CurrentUserPort;
 import com.mrp4sten.shapeup.application.ports.out.ProjectRepositoryPort;
 import com.mrp4sten.shapeup.domain.exception.InvalidProjectException;
@@ -30,7 +31,7 @@ class ProjectServiceTest {
     }
 
     private static Project stored(int id, String name, int weeks) {
-        return Project.restore(id, "alice", name, weeks, Instant.EPOCH, Instant.EPOCH);
+        return Project.restore(id, "alice", name, weeks, Pitch.EMPTY, Instant.EPOCH, Instant.EPOCH);
     }
 
     @Test
@@ -60,7 +61,7 @@ class ProjectServiceTest {
 
     @Test
     void getByIdHidesProjectsOfOtherUsers() {
-        when(repository.findById(7)).thenReturn(Optional.of(Project.restore(7, "bob", "B", 2, Instant.EPOCH, Instant.EPOCH)));
+        when(repository.findById(7)).thenReturn(Optional.of(Project.restore(7, "bob", "B", 2, Pitch.EMPTY, Instant.EPOCH, Instant.EPOCH)));
 
         assertThrows(ProjectNotFoundException.class, () -> service.getById(7));
     }
@@ -94,7 +95,7 @@ class ProjectServiceTest {
 
     @Test
     void updateAndDeleteRefuseProjectsOfOtherUsers() {
-        when(repository.findById(7)).thenReturn(Optional.of(Project.restore(7, "bob", "B", 2, Instant.EPOCH, Instant.EPOCH)));
+        when(repository.findById(7)).thenReturn(Optional.of(Project.restore(7, "bob", "B", 2, Pitch.EMPTY, Instant.EPOCH, Instant.EPOCH)));
 
         assertThrows(ProjectNotFoundException.class, () -> service.update(7, "Mine now", 4));
         assertThrows(ProjectNotFoundException.class, () -> service.delete(7));
@@ -116,5 +117,16 @@ class ProjectServiceTest {
         service.delete(9);
 
         verify(repository).deleteById(9);
+    }
+
+    @Test
+    void writingThePitchKeepsTheRestOfTheProject() {
+        when(repository.findById(1)).thenReturn(Optional.of(stored(1, "A", 2)));
+        when(repository.save(any(Project.class))).thenAnswer(call -> call.getArgument(0));
+
+        Project updated = service.updatePitch(1, new Pitch("Slow", null, " ", "  - none  "));
+
+        assertEquals(new Pitch("Slow", "", "", "  - none"), updated.getPitch());
+        assertEquals("A", updated.getName());
     }
 }

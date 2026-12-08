@@ -59,6 +59,11 @@ each project stores the owner's Keycloak id (`sub`) in `owner_id`, and use cases
 their project. Anything that is not yours answers 404. The realm ships a local-only user `dev` / `dev`:
 delete it before any real deployment.
 
+## Pitch
+
+Each project has a Shape Up pitch in its **Pitch** tab: problem, solution, rabbit holes and no-gos, next to the appetite.
+Every part is optional, and the tab shows how many are written. The exported document starts with the pitch.
+
 ## Architecture decision records
 
 Each project keeps its own ADRs, numbered ADR-001, ADR-002... with status (proposed, accepted, rejected,

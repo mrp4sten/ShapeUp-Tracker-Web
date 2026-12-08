@@ -1,9 +1,9 @@
 import { Routes, UrlMatchResult, UrlSegment } from '@angular/router';
 
-/** projects/:id, projects/:id/use-cases and projects/:id/adrs. */
+/** projects/:id, projects/:id/pitch, projects/:id/use-cases and projects/:id/adrs. */
 export function projectMatcher(url: UrlSegment[]): UrlMatchResult | null {
   const [root, id, tab, ...rest] = url;
-  if (root?.path !== 'projects' || !id || rest.length || (tab && !['use-cases', 'adrs'].includes(tab.path))) {
+  if (root?.path !== 'projects' || !id || rest.length || (tab && !['pitch', 'use-cases', 'adrs'].includes(tab.path))) {
     return null;
   }
   return { consumed: url, posParams: tab ? { id, tab } : { id } };

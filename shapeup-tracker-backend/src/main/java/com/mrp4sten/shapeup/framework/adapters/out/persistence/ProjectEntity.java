@@ -35,6 +35,18 @@ public class ProjectEntity {
     @Column(nullable = false)
     private Duration appetite;
 
+    @Column(nullable = false)
+    private String problem;
+
+    @Column(nullable = false)
+    private String solution;
+
+    @Column(name = "rabbit_holes", nullable = false)
+    private String rabbitHoles;
+
+    @Column(name = "no_gos", nullable = false)
+    private String noGos;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

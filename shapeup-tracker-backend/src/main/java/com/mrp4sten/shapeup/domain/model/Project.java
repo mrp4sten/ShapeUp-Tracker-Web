@@ -19,19 +19,26 @@ public class Project {
     private final String ownerId;
     private String name;
     private int appetiteWeeks;
+    private Pitch pitch;
     private final Instant createdAt;
     private final Instant updatedAt;
 
     /** Creates a new project owned by {@code ownerId}. A null appetite falls back to the default. */
     public static Project create(String ownerId, String name, Integer appetiteWeeks) {
         int weeks = appetiteWeeks == null ? DEFAULT_APPETITE_WEEKS : appetiteWeeks;
-        return new Project(null, validOwner(ownerId), validName(name), validAppetite(weeks), null, null);
+        return new Project(null, validOwner(ownerId), validName(name), validAppetite(weeks), Pitch.EMPTY, null, null);
     }
 
     /** Rebuilds a project that is already stored, so the rules are not applied again. */
     public static Project restore(
-            Integer id, String ownerId, String name, int appetiteWeeks, Instant createdAt, Instant updatedAt) {
-        return new Project(id, ownerId, name, appetiteWeeks, createdAt, updatedAt);
+            Integer id,
+            String ownerId,
+            String name,
+            int appetiteWeeks,
+            Pitch pitch,
+            Instant createdAt,
+            Instant updatedAt) {
+        return new Project(id, ownerId, name, appetiteWeeks, pitch, createdAt, updatedAt);
     }
 
     public boolean isOwnedBy(String userId) {
@@ -46,6 +53,10 @@ public class Project {
         String validatedName = validName(name);
         this.appetiteWeeks = validAppetite(appetiteWeeks);
         this.name = validatedName;
+    }
+
+    public void writePitch(Pitch pitch) {
+        this.pitch = pitch;
     }
 
     private static String validOwner(String ownerId) {

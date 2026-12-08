@@ -7,6 +7,7 @@ import com.mrp4sten.shapeup.framework.adapters.in.rest.api.ProjectsApi;
 import com.mrp4sten.shapeup.framework.adapters.in.rest.mapper.ProjectRestMapper;
 import com.mrp4sten.shapeup.framework.adapters.in.rest.model.CreateProjectRequest;
 import com.mrp4sten.shapeup.framework.adapters.in.rest.model.UpdateProjectRequest;
+import com.mrp4sten.shapeup.framework.adapters.in.rest.model.PitchBody;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
@@ -46,6 +47,13 @@ public class ProjectController implements ProjectsApi {
         RequestBodies.require(request);
         return Response.ok(ProjectRestMapper.toResponse(
                 projects.update(id, request.getName(), request.getAppetiteWeeks()))).build();
+    }
+
+    @Override
+    public Response updateProjectPitch(Integer id, PitchBody request) {
+        RequestBodies.require(request);
+        return Response.ok(ProjectRestMapper.toResponse(
+                projects.updatePitch(id, ProjectRestMapper.toPitch(request)))).build();
     }
 
     @Override

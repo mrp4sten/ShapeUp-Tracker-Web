@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.mrp4sten.shapeup.domain.model.Pitch;
 import com.mrp4sten.shapeup.application.ports.out.CurrentUserPort;
 import com.mrp4sten.shapeup.application.ports.out.ProjectRepositoryPort;
 import com.mrp4sten.shapeup.application.ports.out.TaskRepositoryPort;
@@ -38,7 +39,7 @@ class TaskServiceTest {
     }
 
     private void projectOf(String owner) {
-        when(projects.findById(1)).thenReturn(Optional.of(Project.restore(1, owner, "P", 1, Instant.EPOCH, Instant.EPOCH)));
+        when(projects.findById(1)).thenReturn(Optional.of(Project.restore(1, owner, "P", 1, Pitch.EMPTY, Instant.EPOCH, Instant.EPOCH)));
     }
 
     private void useCaseExists(int id) {
