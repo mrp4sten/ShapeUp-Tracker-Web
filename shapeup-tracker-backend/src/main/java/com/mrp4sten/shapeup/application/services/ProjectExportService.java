@@ -13,7 +13,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.nio.charset.StandardCharsets;
 import lombok.RequiredArgsConstructor;
 
-/** Reads through the other use cases, so their ownership rules apply to exports too. */
+/** Reads through the other use cases, so their access rules apply to exports too: any member may export. */
 @ApplicationScoped
 @RequiredArgsConstructor
 public class ProjectExportService implements ProjectExportUseCase {
@@ -38,7 +38,7 @@ public class ProjectExportService implements ProjectExportUseCase {
     }
 
     private ProjectReport report(Integer projectId) {
-        Project project = projects.getById(projectId);
+        Project project = projects.getById(projectId).project();
         var sections = useCases.getAllByProject(projectId).stream()
                 .map(useCase -> new ProjectReport.Section(useCase, tasks.getAllByUseCase(useCase.getId())))
                 .toList();

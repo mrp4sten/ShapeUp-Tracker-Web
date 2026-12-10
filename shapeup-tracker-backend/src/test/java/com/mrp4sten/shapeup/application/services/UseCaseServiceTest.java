@@ -8,13 +8,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.mrp4sten.shapeup.domain.model.Pitch;
 import com.mrp4sten.shapeup.application.ports.out.CurrentUserPort;
-import com.mrp4sten.shapeup.application.ports.out.ProjectRepositoryPort;
+import com.mrp4sten.shapeup.application.ports.out.ProjectMemberRepositoryPort;
 import com.mrp4sten.shapeup.application.ports.out.UseCaseRepositoryPort;
 import com.mrp4sten.shapeup.domain.exception.ProjectNotFoundException;
 import com.mrp4sten.shapeup.domain.exception.UseCaseNotFoundException;
-import com.mrp4sten.shapeup.domain.model.Project;
+import com.mrp4sten.shapeup.domain.exception.AccessDeniedException;
+import com.mrp4sten.shapeup.domain.model.ProjectRole;
 import com.mrp4sten.shapeup.domain.model.UseCase;
 import java.time.Instant;
 import java.util.List;
@@ -24,10 +24,10 @@ import org.junit.jupiter.api.Test;
 class UseCaseServiceTest {
 
     private final UseCaseRepositoryPort repository = mock(UseCaseRepositoryPort.class);
-    private final ProjectRepositoryPort projects = mock(ProjectRepositoryPort.class);
+    private final ProjectMemberRepositoryPort members = mock(ProjectMemberRepositoryPort.class);
     private final CurrentUserPort currentUser = mock(CurrentUserPort.class);
     private final UseCaseService service =
-            new UseCaseService(repository, new Ownership(projects, repository, currentUser));
+            new UseCaseService(repository, new ProjectAccess(members, repository, currentUser));
 
     UseCaseServiceTest() {
         when(currentUser.id()).thenReturn("alice");
@@ -45,9 +45,10 @@ class UseCaseServiceTest {
         projectOf(id, "alice");
     }
 
+    /** The project belongs to {@code owner}; the current user (alice) is only a member if she is that owner. */
     private void projectOf(int id, String owner) {
-        when(projects.findById(id))
-                .thenReturn(Optional.of(Project.restore(id, owner, "P", 1, Pitch.EMPTY, Instant.EPOCH, Instant.EPOCH)));
+        when(members.findRole(id, "alice"))
+                .thenReturn(owner.equals("alice") ? Optional.of(ProjectRole.OWNER) : Optional.empty());
     }
 
     @Test
@@ -63,16 +64,12 @@ class UseCaseServiceTest {
 
     @Test
     void createFailsWhenTheProjectIsMissing() {
-        when(projects.findById(1)).thenReturn(Optional.empty());
-
         assertThrows(ProjectNotFoundException.class, () -> service.create(1, details("Pay")));
         verify(repository, never()).save(any());
     }
 
     @Test
     void getAllByProjectFailsWhenTheProjectIsMissing() {
-        when(projects.findById(1)).thenReturn(Optional.empty());
-
         assertThrows(ProjectNotFoundException.class, () -> service.getAllByProject(1));
     }
 
@@ -132,5 +129,18 @@ class UseCaseServiceTest {
         service.delete(2);
 
         verify(repository).deleteById(2);
+    }
+
+    @Test
+    void viewersReadButCannotChangeAnything() {
+        when(members.findRole(1, "alice")).thenReturn(Optional.of(ProjectRole.VIEWER));
+        when(repository.findById(2)).thenReturn(Optional.of(stored(2, 1)));
+
+        assertEquals(2, service.getById(2).getId());
+        assertThrows(AccessDeniedException.class, () -> service.create(1, details("Pay")));
+        assertThrows(AccessDeniedException.class, () -> service.update(2, details("Mine")));
+        assertThrows(AccessDeniedException.class, () -> service.delete(2));
+        verify(repository, never()).save(any());
+        verify(repository, never()).deleteById(any());
     }
 }

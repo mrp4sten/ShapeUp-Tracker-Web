@@ -5,6 +5,33 @@ export interface Project {
   pitch: Pitch;
   createdAt: string;
   updatedAt: string;
+  /** The signed-in user's role in this project. */
+  role: ProjectRole;
+}
+
+/**
+ * A person's role in one project. The backend enforces it (403 otherwise); the UI only uses it to hide what the
+ * user cannot do. Keep in sync with ProjectRole.java.
+ */
+export type ProjectRole = 'OWNER' | 'EDITOR' | 'VIEWER';
+
+export const ROLES: readonly { value: ProjectRole; label: string; description: string }[] = [
+  { value: 'OWNER', label: 'Owner', description: 'Everything, including members and deleting the project' },
+  { value: 'EDITOR', label: 'Editor', description: 'Changes the pitch, use cases, tasks and ADRs' },
+  { value: 'VIEWER', label: 'Viewer', description: 'Reads and exports' },
+];
+
+export function roleLabel(role: ProjectRole): string {
+  return ROLES.find((r) => r.value === role)?.label ?? role;
+}
+
+/** Unknown (still loading) counts as "no", so controls never flash for a viewer. */
+export function canEdit(role: ProjectRole | null | undefined): boolean {
+  return role === 'OWNER' || role === 'EDITOR';
+}
+
+export function canManage(role: ProjectRole | null | undefined): boolean {
+  return role === 'OWNER';
 }
 
 /** The Shape Up pitch, apart from the appetite. An empty text means "not written yet". */

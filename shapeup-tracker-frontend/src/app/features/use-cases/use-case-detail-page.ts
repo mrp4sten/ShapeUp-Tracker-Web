@@ -3,8 +3,10 @@ import { Component, OnInit, computed, inject, input, signal, viewChild } from '@
 import { Router, RouterLink } from '@angular/router';
 import { Observable, forkJoin } from 'rxjs';
 import { errorMessage } from '../../core/api/error-message';
+import { ProjectsApi } from '../../core/api/projects.api';
 import { TasksApi } from '../../core/api/tasks.api';
 import { UseCasesApi } from '../../core/api/use-cases.api';
+import { ProjectRole, canEdit } from '../../core/models/project';
 import { Task, TaskInput, averageProgress, isCompleted, taskLabel } from '../../core/models/task';
 import { UseCase, UseCaseInput, useCaseLabel } from '../../core/models/use-case';
 import { Alert } from '../../shared/alert';
@@ -41,10 +43,12 @@ import { UseCaseForm } from './use-case-form';
             <p class="text-sm muted">{{ u.level }} · {{ u.scope }} · {{ u.effortTimeHours }} h</p>
             <app-tag-list class="mt-1" [tags]="u.tags" />
           </div>
-          <div class="flex gap-2">
-            <button class="btn-secondary" type="button" (click)="editing.set(true)">Edit</button>
-            <button class="btn-danger" type="button" (click)="removeUseCase(u)">Delete</button>
-          </div>
+          @if (editable()) {
+            <div class="flex gap-2">
+              <button class="btn-secondary" type="button" (click)="editing.set(true)">Edit</button>
+              <button class="btn-danger" type="button" (click)="removeUseCase(u)">Delete</button>
+            </div>
+          }
         </header>
 
         <dl class="card mb-8 space-y-4 text-sm">
@@ -64,7 +68,7 @@ import { UseCaseForm } from './use-case-form';
           <p class="muted text-sm">{{ doneCount() }} of {{ tasks().length }} tasks completed</p>
         </div>
         <h2 class="mb-2 text-lg font-semibold">Hill chart</h2>
-        <app-task-hill [tasks]="tasks()" [groups]="groups()" (taskUpdated)="replaceTask($event)" (failed)="error.set($event)" />
+        <app-task-hill [tasks]="tasks()" [groups]="groups()" [readonly]="!editable()" (taskUpdated)="replaceTask($event)" (failed)="error.set($event)" />
       </section>
 
       <section>
@@ -96,10 +100,12 @@ import { UseCaseForm } from './use-case-form';
               </div>
             }
           </div>
-          <div class="card h-fit">
-            <h3 class="mb-3 font-semibold">New task</h3>
-            <app-task-form #newTask [busy]="saving()" (saved)="addTask($event)" />
-          </div>
+          @if (editable()) {
+            <div class="card h-fit">
+              <h3 class="mb-3 font-semibold">New task</h3>
+              <app-task-form #newTask [busy]="saving()" (saved)="addTask($event)" />
+            </div>
+          }
         </div>
       </section>
 
@@ -118,20 +124,24 @@ import { UseCaseForm } from './use-case-form';
               <app-tag-list [tags]="task.tags" />
               @if (task.assignedTo) { <p class="muted text-xs">Assigned to {{ task.assignedTo }}</p> }
             </div>
-            <div class="flex shrink-0 gap-1">
-              <button class="btn-secondary" type="button" (click)="editingTaskId.set(task.id)">Edit</button>
-              <button class="btn-danger" type="button" (click)="removeTask(task)">Delete</button>
-            </div>
+            @if (editable()) {
+              <div class="flex shrink-0 gap-1">
+                <button class="btn-secondary" type="button" (click)="editingTaskId.set(task.id)">Edit</button>
+                <button class="btn-danger" type="button" (click)="removeTask(task)">Delete</button>
+              </div>
+            }
           </div>
           <div class="mt-3 space-y-2">
             <app-progress-bar [value]="task.progress" [color]="task.color" [label]="'Progress of ' + task.name" />
-            <input
-              type="range" min="0" max="100" step="5"
-              class="w-full accent-accent"
-              [value]="task.progress"
-              [attr.aria-label]="'Set progress of ' + task.name"
-              (change)="setProgress(task, $event)"
-            />
+            @if (editable()) {
+              <input
+                type="range" min="0" max="100" step="5"
+                class="w-full accent-accent"
+                [value]="task.progress"
+                [attr.aria-label]="'Set progress of ' + task.name"
+                (change)="setProgress(task, $event)"
+              />
+            }
           </div>
         }
       </ng-template>
@@ -146,10 +156,14 @@ export class UseCaseDetailPage implements OnInit {
 
   private readonly useCases = inject(UseCasesApi);
   private readonly taskApi = inject(TasksApi);
+  private readonly projects = inject(ProjectsApi);
   private readonly router = inject(Router);
   private readonly newTaskForm = viewChild('newTask', { read: TaskForm });
 
   protected readonly useCase = signal<UseCase | null>(null);
+  /** The user's role in the use case's project. Until it is known, nothing can be changed. */
+  private readonly role = signal<ProjectRole | null>(null);
+  protected readonly editable = computed(() => canEdit(this.role()));
   protected readonly tasks = signal<Task[]>([]);
   protected readonly tagFilter = signal<string | null>(null);
   protected readonly taskTags = computed(() => allTags(this.tasks()));
@@ -179,11 +193,19 @@ export class UseCaseDetailPage implements OnInit {
         this.useCase.set(useCase);
         this.tasks.set(tasks);
         this.loading.set(false);
+        this.loadRole(useCase.projectId);
       },
       error: (e) => {
         this.error.set(errorMessage(e));
         this.loading.set(false);
       },
+    });
+  }
+
+  private loadRole(projectId: number) {
+    this.projects.get(projectId).subscribe({
+      next: (project) => this.role.set(project.role),
+      error: (e) => this.error.set(errorMessage(e)),
     });
   }
 

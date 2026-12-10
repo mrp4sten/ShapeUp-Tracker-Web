@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
+import { ProjectsApi } from '../../core/api/projects.api';
 import { TasksApi } from '../../core/api/tasks.api';
 import { UseCasesApi } from '../../core/api/use-cases.api';
 import {
+  InMemoryProjectsApi,
   InMemoryTasksApi,
   InMemoryUseCasesApi,
   apiError,
@@ -14,6 +16,7 @@ import { UseCaseDetailPage } from './use-case-detail-page';
 describe('UseCaseDetailPage', () => {
   let useCases: InMemoryUseCasesApi;
   let tasks: InMemoryTasksApi;
+  let projects: InMemoryProjectsApi;
   let fixture: ComponentFixture<UseCaseDetailPage>;
   const el = () => fixture.nativeElement as HTMLElement;
   const button = (text: string) => [...el().querySelectorAll('button')].find((b) => b.textContent === text)!;
@@ -33,14 +36,36 @@ describe('UseCaseDetailPage', () => {
   beforeEach(() => {
     useCases = new InMemoryUseCasesApi();
     tasks = new InMemoryTasksApi();
+    projects = new InMemoryProjectsApi();
     useCases.create(7, sampleUseCaseInput).subscribe(); // gets id 1
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: UseCasesApi, useValue: useCases },
         { provide: TasksApi, useValue: tasks },
+        { provide: ProjectsApi, useValue: projects },
       ],
     });
+  });
+
+  /** The use case's project, with the signed-in user's role in it. */
+  function projectRole(role: 'OWNER' | 'EDITOR' | 'VIEWER') {
+    projects.projects = [];
+    projects.seed(7, role);
+  }
+
+  beforeEach(() => projectRole('EDITOR'));
+
+  it('lets a viewer read but offers nothing to change', async () => {
+    projectRole('VIEWER');
+    tasks.create(1, { name: 'Build form' }).subscribe();
+    await render();
+
+    expect(el().textContent).toContain('Build form');
+    expect(button('Edit')).toBeUndefined();
+    expect(button('Delete')).toBeUndefined();
+    expect(el().textContent).not.toContain('New task');
+    expect(el().querySelector('input[type=range]')).toBeNull();
   });
 
   it('shows the use case and its tasks', async () => {

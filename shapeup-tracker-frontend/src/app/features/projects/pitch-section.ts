@@ -13,7 +13,7 @@ import { MarkdownText } from '../../shared/markdown-text';
         <h2 class="text-lg font-semibold">Pitch</h2>
         <p class="muted text-sm">Appetite: {{ project().appetiteWeeks }} {{ project().appetiteWeeks === 1 ? 'week' : 'weeks' }}</p>
       </div>
-      @if (!editing()) {
+      @if (!editing() && editable()) {
         <button class="btn-primary" type="button" (click)="edit()">Edit pitch</button>
       }
     </div>
@@ -59,6 +59,8 @@ import { MarkdownText } from '../../shared/markdown-text';
 export class PitchSection {
   readonly project = input.required<Project>();
   readonly busy = input(false);
+  /** False for viewers: the pitch is read-only. */
+  readonly editable = input(true);
   readonly saved = output<Pitch>();
 
   /** Public so the parent can close the form once the pitch is stored. */

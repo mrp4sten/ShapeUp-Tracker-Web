@@ -6,6 +6,8 @@ import java.util.regex.Pattern;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
+import com.mrp4sten.shapeup.domain.exception.AccessDeniedException;
+import com.mrp4sten.shapeup.domain.exception.ConflictException;
 import com.mrp4sten.shapeup.domain.exception.InvalidDataException;
 import com.mrp4sten.shapeup.domain.exception.NotFoundException;
 import com.mrp4sten.shapeup.domain.exception.PdfGenerationException;
@@ -21,6 +23,16 @@ public class RestExceptionMappers {
     @ServerExceptionMapper
     public Response notFound(NotFoundException exception) {
         return error(Response.Status.NOT_FOUND, exception);
+    }
+
+    @ServerExceptionMapper
+    public Response forbidden(AccessDeniedException exception) {
+        return error(Response.Status.FORBIDDEN, exception);
+    }
+
+    @ServerExceptionMapper
+    public Response conflict(ConflictException exception) {
+        return error(Response.Status.CONFLICT, exception);
     }
 
     @ServerExceptionMapper

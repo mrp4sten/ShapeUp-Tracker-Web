@@ -2,11 +2,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { AdrsApi } from '../../core/api/adrs.api';
-import { InMemoryAdrsApi, sampleAdrInput } from '../../core/testing/in-memory-apis';
+import { ProjectsApi } from '../../core/api/projects.api';
+import { InMemoryAdrsApi, InMemoryProjectsApi, sampleAdrInput } from '../../core/testing/in-memory-apis';
 import { AdrDetailPage } from './adr-detail-page';
 
 describe('AdrDetailPage', () => {
   let adrs: InMemoryAdrsApi;
+  let projects: InMemoryProjectsApi;
   let fixture: ComponentFixture<AdrDetailPage>;
   const el = () => fixture.nativeElement as HTMLElement;
   const button = (label: string) => [...el().querySelectorAll('button')].find((b) => b.textContent === label)!;
@@ -21,7 +23,21 @@ describe('AdrDetailPage', () => {
     adrs = new InMemoryAdrsApi();
     adrs.create(1, { ...sampleAdrInput, title: 'Sessions', status: 'SUPERSEDED', supersededById: 2 }).subscribe();
     adrs.create(1, { ...sampleAdrInput, title: 'Tokens' }).subscribe();
-    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AdrsApi, useValue: adrs }] });
+    projects = new InMemoryProjectsApi();
+    projects.seed(1, 'OWNER');
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: AdrsApi, useValue: adrs }, { provide: ProjectsApi, useValue: projects }],
+    });
+  });
+
+  it('hides editing from viewers', async () => {
+    projects.projects = [];
+    projects.seed(1, 'VIEWER');
+    await render('2');
+
+    expect(el().querySelector('h1')?.textContent).toContain('Tokens');
+    expect(button('Edit')).toBeUndefined();
+    expect(button('Delete')).toBeUndefined();
   });
 
   it('links to the replacement and reloads when the id changes', async () => {

@@ -9,13 +9,9 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import org.junit.jupiter.api.Test;
 
-/** Every call needs a user, and a user only ever sees their own projects, use cases and tasks. */
+/** Every call needs a user, and a user only ever sees the projects they are a member of, and what is in them. */
 @QuarkusTest
 class AccessControlTest {
 
@@ -79,30 +75,15 @@ class AccessControlTest {
 
     /** The test user is fixed per method, so alice's data is inserted with SQL while bob is the caller. */
     private int[] createChainAsAlice() {
-        try {
-            int project = insert("INSERT INTO objects.projects (owner_id, name) VALUES ('alice', 'Alice''s') RETURNING id");
-            int useCase = insert("""
-                    INSERT INTO objects.use_cases (name, actors, scope, level, flow_preconditions,
-                        flow_postconditions, flow_brief_course_action, effort_time_hours, project_id)
-                    VALUES ('UC', 'a', 's', 'l', 'p', 'q', 'c', 1, %d) RETURNING id""".formatted(project));
-            int task = insert("INSERT INTO objects.tasks (name, color, use_case_id) VALUES ('T', '#3987e5', "
-                    + useCase + ") RETURNING id");
-            int adr = insert("""
-                    INSERT INTO objects.adrs (project_id, number, title, status, decided_on, context, decision,
-                        consequences)
-                    VALUES (%d, 1, 'A', 'ACCEPTED', CURRENT_DATE, 'c', 'd', 'q') RETURNING id""".formatted(project));
-            return new int[] {project, useCase, task, adr};
-        } catch (SQLException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    private int insert(String sql) throws SQLException {
-        try (Connection connection = dataSource.getConnection();
-                PreparedStatement statement = connection.prepareStatement(sql);
-                ResultSet result = statement.executeQuery()) {
-            result.next();
-            return result.getInt(1);
-        }
+        TestData data = new TestData(dataSource);
+        int project = data.member(data.project("Alices"), "alice", "OWNER");
+        int useCase = data.useCase(project);
+        int task = data.insert("INSERT INTO objects.tasks (name, color, use_case_id) VALUES ('T', '#3987e5', "
+                + useCase + ") RETURNING id");
+        int adr = data.insert("""
+                INSERT INTO objects.adrs (project_id, number, title, status, decided_on, context, decision,
+                    consequences)
+                VALUES (%d, 1, 'A', 'ACCEPTED', CURRENT_DATE, 'c', 'd', 'q') RETURNING id""".formatted(project));
+        return new int[] {project, useCase, task, adr};
     }
 }

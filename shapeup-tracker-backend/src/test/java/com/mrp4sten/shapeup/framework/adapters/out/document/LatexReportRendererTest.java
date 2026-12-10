@@ -21,7 +21,7 @@ class LatexReportRendererTest {
     private final LatexReportRenderer renderer = new LatexReportRenderer();
 
     private static Project project(String name) {
-        return Project.restore(1, "alice", name, 6, Pitch.EMPTY, Instant.EPOCH, Instant.EPOCH);
+        return Project.restore(1, name, 6, Pitch.EMPTY, Instant.EPOCH, Instant.EPOCH);
     }
 
     @Test
@@ -91,7 +91,7 @@ class LatexReportRendererTest {
     @Test
     void startsWithThePitchAndMarksWhatIsMissing() {
         var pitch = new Pitch("Invoices are late", "", "- tax \\input{x}", "  ");
-        var project = Project.restore(1, "alice", "P", 6, pitch, Instant.EPOCH, Instant.EPOCH);
+        var project = Project.restore(1, "P", 6, pitch, Instant.EPOCH, Instant.EPOCH);
 
         String latex = renderer.render(new ProjectReport(project, List.of(), List.of()));
 

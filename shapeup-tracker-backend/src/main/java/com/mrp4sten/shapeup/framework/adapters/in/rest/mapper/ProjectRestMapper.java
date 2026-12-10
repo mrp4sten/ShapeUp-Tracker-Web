@@ -2,6 +2,7 @@ package com.mrp4sten.shapeup.framework.adapters.in.rest.mapper;
 
 import com.mrp4sten.shapeup.domain.model.Pitch;
 import com.mrp4sten.shapeup.domain.model.Project;
+import com.mrp4sten.shapeup.domain.model.ProjectWithRole;
 import com.mrp4sten.shapeup.framework.adapters.in.rest.model.PitchBody;
 import com.mrp4sten.shapeup.framework.adapters.in.rest.model.ErrorResponse;
 import com.mrp4sten.shapeup.framework.adapters.in.rest.model.ProjectResponse;
@@ -11,14 +12,16 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 public class ProjectRestMapper {
 
-    public static ProjectResponse toResponse(Project project) {
+    public static ProjectResponse toResponse(ProjectWithRole projectWithRole) {
+        Project project = projectWithRole.project();
         return new ProjectResponse(
                 project.getId(),
                 project.getName(),
                 project.getAppetiteWeeks(),
                 toBody(project.getPitch()),
                 project.getCreatedAt(),
-                project.getUpdatedAt());
+                project.getUpdatedAt(),
+                MemberRestMapper.toContract(projectWithRole.role()));
     }
 
     public static Pitch toPitch(PitchBody body) {

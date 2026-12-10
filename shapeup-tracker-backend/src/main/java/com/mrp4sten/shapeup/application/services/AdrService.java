@@ -4,8 +4,8 @@ import com.mrp4sten.shapeup.application.ports.in.AdrUseCase;
 import com.mrp4sten.shapeup.application.ports.out.AdrRepositoryPort;
 import com.mrp4sten.shapeup.domain.exception.AdrNotFoundException;
 import com.mrp4sten.shapeup.domain.exception.InvalidDataException;
-import com.mrp4sten.shapeup.domain.exception.ProjectNotFoundException;
 import com.mrp4sten.shapeup.domain.model.Adr;
+import com.mrp4sten.shapeup.domain.model.Permission;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import java.util.List;
@@ -16,12 +16,12 @@ import lombok.RequiredArgsConstructor;
 public class AdrService implements AdrUseCase {
 
     private final AdrRepositoryPort repository;
-    private final Ownership ownership;
+    private final ProjectAccess access;
 
     @Override
     @Transactional
     public Adr create(Integer projectId, Adr.Details details) {
-        requireProject(projectId);
+        access.require(projectId, Permission.EDIT);
         requireReplacementInProject(projectId, details.supersededById());
         int number = repository.findAllByProjectId(projectId).stream().mapToInt(Adr::getNumber).max().orElse(0) + 1;
         return repository.save(Adr.create(projectId, number, details));
@@ -29,21 +29,19 @@ public class AdrService implements AdrUseCase {
 
     @Override
     public Adr getById(Integer id) {
-        return repository.findById(id)
-                .filter(adr -> ownership.ownsProject(adr.getProjectId()))
-                .orElseThrow(() -> new AdrNotFoundException(id));
+        return find(id, Permission.READ);
     }
 
     @Override
     public List<Adr> getAllByProject(Integer projectId) {
-        requireProject(projectId);
+        access.require(projectId, Permission.READ);
         return repository.findAllByProjectId(projectId);
     }
 
     @Override
     @Transactional
     public Adr update(Integer id, Adr.Details details) {
-        Adr adr = getById(id);
+        Adr adr = find(id, Permission.EDIT);
         requireReplacementInProject(adr.getProjectId(), details.supersededById());
         adr.update(details);
         return repository.save(adr);
@@ -52,14 +50,14 @@ public class AdrService implements AdrUseCase {
     @Override
     @Transactional
     public void delete(Integer id) {
-        getById(id);
+        find(id, Permission.EDIT);
         repository.deleteById(id);
     }
 
-    private void requireProject(Integer projectId) {
-        if (!ownership.ownsProject(projectId)) {
-            throw new ProjectNotFoundException(projectId);
-        }
+    private Adr find(Integer id, Permission permission) {
+        Adr adr = repository.findById(id).orElseThrow(() -> new AdrNotFoundException(id));
+        access.require(adr.getProjectId(), permission, () -> new AdrNotFoundException(id));
+        return adr;
     }
 
     private void requireReplacementInProject(Integer projectId, Integer replacementId) {

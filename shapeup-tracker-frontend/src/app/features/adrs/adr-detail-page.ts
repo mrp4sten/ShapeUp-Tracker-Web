@@ -1,9 +1,11 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Observable, map, switchMap } from 'rxjs';
+import { Observable, forkJoin, of, switchMap } from 'rxjs';
 import { AdrsApi } from '../../core/api/adrs.api';
 import { errorMessage } from '../../core/api/error-message';
+import { ProjectsApi } from '../../core/api/projects.api';
 import { Adr, AdrInput, adrLabel } from '../../core/models/adr';
+import { ProjectRole, canEdit } from '../../core/models/project';
 import { Alert } from '../../shared/alert';
 import { MarkdownText } from '../../shared/markdown-text';
 import { AdrForm } from './adr-form';
@@ -43,10 +45,12 @@ import { AdrStatusBadge } from './adr-status-badge';
               }
             </p>
           </div>
-          <div class="flex gap-2">
-            <button class="btn-secondary" type="button" (click)="editing.set(true)">Edit</button>
-            <button class="btn-danger" type="button" (click)="remove(a)">Delete</button>
-          </div>
+          @if (editable()) {
+            <div class="flex gap-2">
+              <button class="btn-secondary" type="button" (click)="editing.set(true)">Edit</button>
+              <button class="btn-danger" type="button" (click)="remove(a)">Delete</button>
+            </div>
+          }
         </header>
 
         <dl class="card space-y-4 text-sm">
@@ -65,10 +69,13 @@ export class AdrDetailPage {
   readonly id = input.required<string>();
 
   private readonly api = inject(AdrsApi);
+  private readonly projects = inject(ProjectsApi);
   private readonly router = inject(Router);
 
   protected readonly adr = signal<Adr | null>(null);
   protected readonly siblings = signal<Adr[]>([]);
+  private readonly role = signal<ProjectRole | null>(null);
+  protected readonly editable = computed(() => canEdit(this.role()));
   protected readonly others = computed(() => this.siblings().filter((a) => a.id !== this.adr()?.id));
   protected readonly replacement = computed(() => this.others().find((a) => a.id === this.adr()?.supersededById));
   protected readonly loading = signal(true);
@@ -93,11 +100,16 @@ export class AdrDetailPage {
     this.error.set(null);
     return this.api
       .get(id)
-      .pipe(switchMap((adr) => this.api.listByProject(adr.projectId).pipe(map((siblings) => ({ adr, siblings })))))
+      .pipe(
+        switchMap((adr) =>
+          forkJoin({ adr: of(adr), siblings: this.api.listByProject(adr.projectId), project: this.projects.get(adr.projectId) }),
+        ),
+      )
       .subscribe({
-        next: ({ adr, siblings }) => {
+        next: ({ adr, siblings, project }) => {
           this.adr.set(adr);
           this.siblings.set(siblings);
+          this.role.set(project.role);
           this.loading.set(false);
         },
         error: (e) => {

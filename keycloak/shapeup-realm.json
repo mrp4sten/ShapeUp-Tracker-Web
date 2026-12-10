@@ -41,13 +41,22 @@
   ],
   "users": [
     {
-      "username": "dev",
-      "email": "dev@example.com",
+      "username": "${APP_USER:dev}",
+      "email": "${APP_USER_EMAIL:dev@example.com}",
       "emailVerified": true,
-      "firstName": "Dev",
-      "lastName": "User",
+      "firstName": "${APP_USER_FIRST_NAME:Dev}",
+      "lastName": "${APP_USER_LAST_NAME:User}",
       "enabled": true,
-      "credentials": [{ "type": "password", "value": "dev", "temporary": false }]
+      "credentials": [{ "type": "password", "value": "${APP_USER_PASSWORD:dev}", "temporary": false }]
+    },
+    {
+      "username": "teammate",
+      "email": "teammate@example.com",
+      "emailVerified": true,
+      "firstName": "Team",
+      "lastName": "Mate",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "teammate", "temporary": false }]
     }
   ]
 }

@@ -13,10 +13,12 @@ import { HillLegend } from './hill-legend';
   selector: 'app-task-hill',
   imports: [HillChart, HillLegend],
   template: `
-    <app-hill-chart [points]="points()" (moved)="preview($event)" (committed)="save($event)" />
+    <app-hill-chart [points]="points()" [readonly]="readonly()" (moved)="preview($event)" (committed)="save($event)" />
     @if (points().length > 0) {
       <app-hill-legend [points]="points()" />
+      @if (!readonly()) {
       <p class="muted mt-3 text-xs">Drag a dot (or focus it and use the arrow keys) to show how far along it is. A task at 100% is completed.</p>
+      }
     }
   `,
 })
@@ -24,6 +26,8 @@ export class TaskHill {
   readonly tasks = input.required<Task[]>();
   /** Group name per use case id, e.g. the use case name. */
   readonly groups = input.required<Record<number, string>>();
+  /** Viewers see the hill but cannot move the dots. */
+  readonly readonly = input(false);
   readonly taskUpdated = output<Task>();
   readonly failed = output<string>();
 

@@ -15,6 +15,10 @@ tags:
     description: Manage a project's architecture decision records
   - name: Export
     description: Download a project's documentation
+  - name: Members
+    description: Decide who can see and change a project
+  - name: Account
+    description: The signed-in user
 
 security:
   - bearerAuth: []
@@ -25,7 +29,7 @@ paths:
       tags: [Projects]
       operationId: listProjects
       summary: List your projects
-      description: Returns the projects of the authenticated user, ordered by id.
+      description: Returns the projects the authenticated user is a member of, ordered by id, with their role in each.
       responses:
         "200":
           description: All projects
@@ -99,6 +103,8 @@ paths:
           $ref: "#/components/responses/InvalidProject"
         "404":
           $ref: "#/components/responses/ProjectNotFound"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     delete:
       tags: [Projects]
       operationId: deleteProject
@@ -109,6 +115,8 @@ paths:
           description: Project deleted
         "404":
           $ref: "#/components/responses/ProjectNotFound"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /projects/{id}/pitch:
     parameters:
@@ -135,6 +143,8 @@ paths:
           $ref: "#/components/responses/InvalidData"
         "404":
           $ref: "#/components/responses/ProjectNotFound"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /projects/{id}/export/latex:
     parameters:
@@ -226,6 +236,8 @@ paths:
           $ref: "#/components/responses/InvalidData"
         "404":
           $ref: "#/components/responses/ProjectNotFound"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /use-cases/{id}:
     parameters:
@@ -265,6 +277,8 @@ paths:
           $ref: "#/components/responses/InvalidData"
         "404":
           $ref: "#/components/responses/UseCaseNotFound"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     delete:
       tags: [Use cases]
       operationId: deleteUseCase
@@ -275,6 +289,8 @@ paths:
           description: Use case deleted
         "404":
           $ref: "#/components/responses/UseCaseNotFound"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /use-cases/{useCaseId}/tasks:
     parameters:
@@ -322,6 +338,8 @@ paths:
           $ref: "#/components/responses/InvalidData"
         "404":
           $ref: "#/components/responses/UseCaseNotFound"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /tasks/{id}:
     parameters:
@@ -361,6 +379,8 @@ paths:
           $ref: "#/components/responses/InvalidData"
         "404":
           $ref: "#/components/responses/TaskNotFound"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     delete:
       tags: [Tasks]
       operationId: deleteTask
@@ -370,6 +390,8 @@ paths:
           description: Task deleted
         "404":
           $ref: "#/components/responses/TaskNotFound"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /tasks/{id}/progress:
     parameters:
@@ -396,6 +418,8 @@ paths:
           $ref: "#/components/responses/InvalidData"
         "404":
           $ref: "#/components/responses/TaskNotFound"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /projects/{projectId}/adrs:
     parameters:
@@ -444,6 +468,8 @@ paths:
           $ref: "#/components/responses/InvalidData"
         "404":
           $ref: "#/components/responses/ProjectNotFound"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /adrs/{id}:
     parameters:
@@ -483,6 +509,8 @@ paths:
           $ref: "#/components/responses/InvalidData"
         "404":
           $ref: "#/components/responses/AdrNotFound"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     delete:
       tags: [ADRs]
       operationId: deleteAdr
@@ -493,6 +521,129 @@ paths:
         "404":
           $ref: "#/components/responses/AdrNotFound"
 
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /me:
+    get:
+      tags: [Account]
+      operationId: getCurrentUser
+      summary: Get the signed-in user
+      description: >-
+        Also stores or refreshes the user's email and name from the token, so teammates can add them to
+        projects by email. Clients call it once after signing in.
+      responses:
+        "200":
+          description: The signed-in user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+
+  /projects/{id}/members:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      tags: [Members]
+      operationId: listMembers
+      summary: List the members of a project
+      description: Owners first, then editors, then viewers; by name within each role. Any member may list them.
+      responses:
+        "200":
+          description: The project's members
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MemberResponse"
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+    post:
+      tags: [Members]
+      operationId: addMember
+      summary: Add a member to a project
+      description: >-
+        Only owners may add members. The person must have signed in at least once, so the application knows
+        their email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddMemberRequest"
+      responses:
+        "201":
+          description: Member added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberResponse"
+        "400":
+          $ref: "#/components/responses/InvalidData"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The project, or a user with that email, was not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /projects/{id}/members/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/UserId"
+    put:
+      tags: [Members]
+      operationId: changeMemberRole
+      summary: Change a member's role
+      description: Only owners may change roles. A project always keeps at least one owner.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeRoleRequest"
+      responses:
+        "200":
+          description: Role changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberResponse"
+        "400":
+          $ref: "#/components/responses/InvalidData"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The project or the member was not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [Members]
+      operationId: removeMember
+      summary: Remove a member, or leave a project
+      description: Owners may remove anyone; any member may remove themselves. The last owner cannot leave.
+      responses:
+        "204":
+          description: Member removed
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The project or the member was not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -500,8 +651,10 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: >-
-        Access token issued by Keycloak (realm `shapeup`). Every call needs it. Each project belongs to the
-        user in the token; other users' projects, use cases, tasks and ADRs answer 404.
+        Access token issued by Keycloak (realm `shapeup`). Every call needs it. What a user can do depends on
+        their role in each project: VIEWER reads and exports, EDITOR also changes the content, OWNER also manages
+        members and deletes the project. Projects you are not a member of, and everything in them, answer 404;
+        an action your role does not allow answers 403.
   parameters:
     ProjectIdInPath:
       name: projectId
@@ -548,6 +701,14 @@ components:
         type: integer
         format: int32
         example: 1
+    UserId:
+      name: userId
+      in: path
+      required: true
+      description: User id (the Keycloak `sub`)
+      schema:
+        type: string
+        example: 4b7d1c4e-3f0a-4c8e-9d1e-2a6f5b8c9d01
     ProjectId:
       name: id
       in: path
@@ -559,6 +720,18 @@ components:
         example: 1
 
   responses:
+    Forbidden:
+      description: You are a member of the project, but your role does not allow this action
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Conflict:
+      description: The request clashes with the current state, e.g. it would leave the project without owners
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
     InvalidData:
       description: Invalid request data
       content:
@@ -636,7 +809,7 @@ components:
     ProjectResponse:
       type: object
       description: A stored project
-      required: [id, name, appetiteWeeks, pitch, createdAt, updatedAt]
+      required: [id, name, appetiteWeeks, pitch, createdAt, updatedAt, role]
       properties:
         id:
           type: integer
@@ -658,6 +831,8 @@ components:
         updatedAt:
           type: string
           format: date-time
+        role:
+          $ref: "#/components/schemas/MemberRole"
 
     PitchBody:
       type: object
@@ -940,6 +1115,59 @@ components:
         updatedAt:
           type: string
           format: date-time
+
+    MemberRole:
+      type: string
+      enum: [OWNER, EDITOR, VIEWER]
+      description: >-
+        A person's role in one project. VIEWER reads and exports; EDITOR also changes the pitch, use cases,
+        tasks and ADRs; OWNER also manages members and deletes the project.
+
+    UserResponse:
+      type: object
+      description: A person who has signed in
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          description: Keycloak user id (the token's `sub`)
+        email:
+          type: string
+          description: Lower case. Missing only for users who have not signed in since roles were introduced.
+          example: ana@example.com
+        name:
+          type: string
+          description: Display name, possibly empty
+          example: Ana López
+
+    MemberResponse:
+      type: object
+      description: A person's membership in a project
+      required: [user, role]
+      properties:
+        user:
+          $ref: "#/components/schemas/UserResponse"
+        role:
+          $ref: "#/components/schemas/MemberRole"
+
+    AddMemberRequest:
+      type: object
+      required: [email, role]
+      properties:
+        email:
+          type: string
+          maxLength: 254
+          description: Email of someone who has signed in at least once. Case does not matter.
+          example: ana@example.com
+        role:
+          $ref: "#/components/schemas/MemberRole"
+
+    ChangeRoleRequest:
+      type: object
+      required: [role]
+      properties:
+        role:
+          $ref: "#/components/schemas/MemberRole"
 
     ErrorResponse:
       type: object

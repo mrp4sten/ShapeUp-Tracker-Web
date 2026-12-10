@@ -14,7 +14,7 @@ import { AdrStatusBadge } from './adr-status-badge';
   template: `
     <div class="mb-3 flex items-center justify-between">
       <h2 class="text-lg font-semibold">Architecture decisions</h2>
-      @if (!adding()) {
+      @if (!adding() && editable()) {
         <button class="btn-primary" type="button" (click)="adding.set(true)">Add ADR</button>
       }
     </div>
@@ -47,6 +47,8 @@ import { AdrStatusBadge } from './adr-status-badge';
 })
 export class AdrSection implements OnInit {
   readonly projectId = input.required<number>();
+  /** False for viewers. */
+  readonly editable = input(true);
 
   private readonly api = inject(AdrsApi);
 

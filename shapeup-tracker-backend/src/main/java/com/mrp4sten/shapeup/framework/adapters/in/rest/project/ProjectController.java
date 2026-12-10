@@ -1,7 +1,7 @@
 package com.mrp4sten.shapeup.framework.adapters.in.rest.project;
 
 import com.mrp4sten.shapeup.application.ports.in.ProjectUseCase;
-import com.mrp4sten.shapeup.domain.model.Project;
+import com.mrp4sten.shapeup.domain.model.ProjectWithRole;
 import com.mrp4sten.shapeup.framework.adapters.in.rest.RequestBodies;
 import com.mrp4sten.shapeup.framework.adapters.in.rest.api.ProjectsApi;
 import com.mrp4sten.shapeup.framework.adapters.in.rest.mapper.ProjectRestMapper;
@@ -25,9 +25,9 @@ public class ProjectController implements ProjectsApi {
     @Override
     public Response createProject(CreateProjectRequest request) {
         RequestBodies.require(request);
-        Project created = projects.create(request.getName(), request.getAppetiteWeeks());
+        ProjectWithRole created = projects.create(request.getName(), request.getAppetiteWeeks());
         return Response
-                .created(uriInfo.getAbsolutePathBuilder().path(created.getId().toString()).build())
+                .created(uriInfo.getAbsolutePathBuilder().path(created.project().getId().toString()).build())
                 .entity(ProjectRestMapper.toResponse(created))
                 .build();
     }

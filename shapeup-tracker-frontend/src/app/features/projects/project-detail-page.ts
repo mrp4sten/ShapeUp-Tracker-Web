@@ -5,7 +5,7 @@ import { blobErrorMessage, errorMessage } from '../../core/api/error-message';
 import { ExportFormat, ProjectsApi } from '../../core/api/projects.api';
 import { TasksApi } from '../../core/api/tasks.api';
 import { UseCasesApi } from '../../core/api/use-cases.api';
-import { Pitch, Project, ProjectInput, writtenParts } from '../../core/models/project';
+import { Pitch, Project, ProjectInput, canEdit, canManage, roleLabel, writtenParts } from '../../core/models/project';
 import { Task, averageProgress, isCompleted } from '../../core/models/task';
 import { UseCase, UseCaseInput, useCaseLabel } from '../../core/models/use-case';
 import { Alert } from '../../shared/alert';
@@ -14,13 +14,14 @@ import { ProgressBar } from '../../shared/progress-bar';
 import { TagFilter, TagList, allTags, withTag } from '../../shared/tags';
 import { TaskHill } from '../../shared/task-hill';
 import { AdrSection } from '../adrs/adr-section';
+import { MemberSection } from '../members/member-section';
 import { UseCaseForm } from '../use-cases/use-case-form';
 import { PitchSection } from './pitch-section';
 import { ProjectForm } from './project-form';
 
 @Component({
   selector: 'app-project-detail-page',
-  imports: [RouterLink, RouterLinkActive, Alert, ProjectForm, UseCaseForm, TaskHill, ProgressBar, AdrSection, PitchSection, TagList, TagFilter],
+  imports: [RouterLink, RouterLinkActive, Alert, ProjectForm, UseCaseForm, TaskHill, ProgressBar, AdrSection, PitchSection, TagList, TagFilter, MemberSection],
   template: `
     <a class="text-sm text-accent hover:underline" routerLink="/projects">← Projects</a>
 
@@ -36,7 +37,12 @@ import { ProjectForm } from './project-form';
           </div>
         } @else {
           <div>
-            <h1 class="text-2xl font-semibold">{{ p.name }}</h1>
+            <h1 class="flex flex-wrap items-center gap-2 text-2xl font-semibold">
+              {{ p.name }}
+              @if (p.role !== 'OWNER') {
+                <span class="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-normal text-ink-2">{{ roleLabel(p.role) }}</span>
+              }
+            </h1>
             <p class="muted text-sm">
               Appetite {{ p.appetiteWeeks }} {{ p.appetiteWeeks === 1 ? 'week' : 'weeks' }} · {{ totalHours() }} h estimated
             </p>
@@ -46,8 +52,12 @@ import { ProjectForm } from './project-form';
               {{ exporting() === 'pdf' ? 'Generating…' : 'Export PDF' }}
             </button>
             <button class="btn-secondary" type="button" [disabled]="exporting()" (click)="exportProject(p, 'latex')">Export LaTeX</button>
-            <button class="btn-secondary" type="button" (click)="editing.set(true)">Edit</button>
-            <button class="btn-danger" type="button" (click)="removeProject(p)">Delete</button>
+            @if (canEdit(p.role)) {
+              <button class="btn-secondary" type="button" (click)="editing.set(true)">Edit</button>
+            }
+            @if (canManage(p.role)) {
+              <button class="btn-danger" type="button" (click)="removeProject(p)">Delete</button>
+            }
           </div>
         }
       </header>
@@ -79,18 +89,18 @@ import { ProjectForm } from './project-form';
 
       <section class="card">
         <h2 class="mb-2 text-lg font-semibold">Hill chart</h2>
-        <app-task-hill [tasks]="tasks()" [groups]="useCaseNames()" (taskUpdated)="replaceTask($event)" (failed)="error.set($event)" />
+        <app-task-hill [tasks]="tasks()" [groups]="useCaseNames()" [readonly]="!canEdit(p.role)" (taskUpdated)="replaceTask($event)" (failed)="error.set($event)" />
       </section>
       }
 
       <!-- Hidden instead of removed, so a half-written pitch survives a tab change -->
-      <app-pitch-section class="block" [hidden]="tab() !== 'pitch'" [project]="p" [busy]="saving()" (saved)="savePitch($event)" />
+      <app-pitch-section class="block" [hidden]="tab() !== 'pitch'" [project]="p" [editable]="canEdit(p.role)" [busy]="saving()" (saved)="savePitch($event)" />
 
       @if (tab() === 'use-cases') {
       <section>
         <div class="mb-3 flex items-center justify-between">
           <h2 class="text-lg font-semibold">Use cases</h2>
-          @if (!adding()) {
+          @if (!adding() && canEdit(p.role)) {
             <button class="btn-primary" type="button" (click)="adding.set(true)">Add use case</button>
           }
         </div>
@@ -124,7 +134,11 @@ import { ProjectForm } from './project-form';
       }
 
       <!-- Hidden instead of removed, so the list is loaded once and a half-written ADR survives a tab change -->
-      <app-adr-section class="block" [hidden]="tab() !== 'adrs'" [projectId]="p.id" />
+      <app-adr-section class="block" [hidden]="tab() !== 'adrs'" [projectId]="p.id" [editable]="canEdit(p.role)" />
+
+      @if (tab() === 'members') {
+        <app-member-section [projectId]="p.id" [role]="p.role" (left)="leftProject()" />
+      }
     } @else if (loading()) {
       <p class="muted mt-4">Loading…</p>
     }
@@ -134,13 +148,14 @@ export class ProjectDetailPage implements OnInit {
   /** Bound from the route parameter. */
   readonly id = input.required<string>();
   /** Bound from the route parameter. Without it the overview is shown. */
-  readonly tab = input<'pitch' | 'use-cases' | 'adrs'>();
+  readonly tab = input<'pitch' | 'use-cases' | 'adrs' | 'members'>();
 
   protected readonly tabs = [
     { label: 'Overview', path: [] as string[] },
     { label: 'Pitch', path: ['pitch'] },
     { label: 'Use cases', path: ['use-cases'] },
     { label: 'ADRs', path: ['adrs'] },
+    { label: 'Members', path: ['members'] },
   ];
 
   private readonly pitchSection = viewChild(PitchSection);
@@ -165,6 +180,9 @@ export class ProjectDetailPage implements OnInit {
   protected readonly error = signal<string | null>(null);
 
   protected readonly useCaseLabel = useCaseLabel;
+  protected readonly canEdit = canEdit;
+  protected readonly canManage = canManage;
+  protected readonly roleLabel = roleLabel;
   protected readonly tagFilter = signal<string | null>(null);
   protected readonly useCaseTags = computed(() => allTags(this.useCases()));
   protected readonly shownUseCases = computed(() => withTag(this.useCases(), this.tagFilter()));
@@ -254,6 +272,10 @@ export class ProjectDetailPage implements OnInit {
         this.exporting.set(null);
       },
     });
+  }
+
+  protected leftProject() {
+    this.router.navigate(['/projects']);
   }
 
   protected removeProject(project: Project) {
