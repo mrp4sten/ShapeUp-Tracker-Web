@@ -3,20 +3,21 @@ package com.mrp4sten.shapeup.application.ports.in;
 import java.util.List;
 
 import com.mrp4sten.shapeup.domain.model.Pitch;
-import com.mrp4sten.shapeup.domain.model.Project;
+import com.mrp4sten.shapeup.domain.model.ProjectWithRole;
 
 public interface ProjectUseCase {
 
-    Project create(String name, Integer appetiteWeeks);
+    /** Creates the project with the current user as its owner. */
+    ProjectWithRole create(String name, Integer appetiteWeeks);
 
-    Project getById(Integer id);
+    ProjectWithRole getById(Integer id);
 
-    /** The projects of the current user. */
-    List<Project> getAll();
+    /** The projects the current user is a member of, ordered by id. */
+    List<ProjectWithRole> getAll();
 
-    Project update(Integer id, String name, Integer appetiteWeeks);
+    ProjectWithRole update(Integer id, String name, Integer appetiteWeeks);
 
-    Project updatePitch(Integer id, Pitch pitch);
+    ProjectWithRole updatePitch(Integer id, Pitch pitch);
 
     void delete(Integer id);
 }

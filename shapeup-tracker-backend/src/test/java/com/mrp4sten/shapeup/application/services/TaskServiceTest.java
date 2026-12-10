@@ -9,15 +9,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.mrp4sten.shapeup.domain.model.Pitch;
 import com.mrp4sten.shapeup.application.ports.out.CurrentUserPort;
-import com.mrp4sten.shapeup.application.ports.out.ProjectRepositoryPort;
+import com.mrp4sten.shapeup.application.ports.out.ProjectMemberRepositoryPort;
 import com.mrp4sten.shapeup.application.ports.out.TaskRepositoryPort;
 import com.mrp4sten.shapeup.application.ports.out.UseCaseRepositoryPort;
 import com.mrp4sten.shapeup.domain.exception.InvalidDataException;
 import com.mrp4sten.shapeup.domain.exception.TaskNotFoundException;
 import com.mrp4sten.shapeup.domain.exception.UseCaseNotFoundException;
-import com.mrp4sten.shapeup.domain.model.Project;
+import com.mrp4sten.shapeup.domain.model.ProjectRole;
 import com.mrp4sten.shapeup.domain.model.Task;
 import com.mrp4sten.shapeup.domain.model.UseCase;
 import java.time.Instant;
@@ -29,17 +28,19 @@ class TaskServiceTest {
 
     private final TaskRepositoryPort repository = mock(TaskRepositoryPort.class);
     private final UseCaseRepositoryPort useCases = mock(UseCaseRepositoryPort.class);
-    private final ProjectRepositoryPort projects = mock(ProjectRepositoryPort.class);
+    private final ProjectMemberRepositoryPort members = mock(ProjectMemberRepositoryPort.class);
     private final CurrentUserPort currentUser = mock(CurrentUserPort.class);
-    private final TaskService service = new TaskService(repository, new Ownership(projects, useCases, currentUser));
+    private final TaskService service = new TaskService(repository, new ProjectAccess(members, useCases, currentUser));
 
     TaskServiceTest() {
         when(currentUser.id()).thenReturn("alice");
         projectOf("alice");
     }
 
+    /** Project 1 belongs to {@code owner}; the current user (alice) is only a member if she is that owner. */
     private void projectOf(String owner) {
-        when(projects.findById(1)).thenReturn(Optional.of(Project.restore(1, owner, "P", 1, Pitch.EMPTY, Instant.EPOCH, Instant.EPOCH)));
+        when(members.findRole(1, "alice"))
+                .thenReturn(owner.equals("alice") ? Optional.of(ProjectRole.OWNER) : Optional.empty());
     }
 
     private void useCaseExists(int id) {

@@ -136,7 +136,7 @@ class ProjectControllerTest {
 
     @Test
     void readsDatabaseDefaultAppetite() throws SQLException {
-        int id = insert("INSERT INTO objects.projects (owner_id, name) VALUES ('alice', 'From SQL') RETURNING id");
+        int id = ownedByAlice(insert("INSERT INTO objects.projects (name) VALUES ('From SQL') RETURNING id"));
 
         given().when().get("/projects/" + id)
                 .then().statusCode(200)
@@ -145,7 +145,7 @@ class ProjectControllerTest {
 
     @Test
     void roundsPartialWeeksUp() throws SQLException {
-        int id = insert("INSERT INTO objects.projects (owner_id, name, appetite) VALUES ('alice', 'Partial', INTERVAL '10 days') RETURNING id");
+        int id = ownedByAlice(insert("INSERT INTO objects.projects (name, appetite) VALUES ('Partial', INTERVAL '10 days') RETURNING id"));
 
         given().when().get("/projects/" + id)
                 .then().statusCode(200)
@@ -170,6 +170,10 @@ class ProjectControllerTest {
                 .when().post("/projects")
                 .then().statusCode(201)
                 .extract().path("id");
+    }
+
+    private int ownedByAlice(int projectId) {
+        return new TestData(dataSource).member(projectId, "alice", "OWNER");
     }
 
     private int insert(String sql) throws SQLException {
