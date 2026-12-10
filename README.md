@@ -52,12 +52,28 @@ the postgres container and run `db/shapeup.sql` in yours to create the empty dat
 `shapeup-tracker-backend/src/main/resources/db/migration` named `V<next number>__<description>.sql`.
 Never edit a migration that has already been applied.
 
-## Users and login
+## Users, members and roles
 
-Users live in Keycloak (realm `shapeup`), not in this database. The API only validates the bearer token;
-each project stores the owner's Keycloak id (`sub`) in `owner_id`, and use cases and tasks inherit it through
-their project. Anything that is not yours answers 404. The realm ships a local-only user `dev` / `dev`:
-delete it before any real deployment.
+Keycloak (realm `shapeup`) owns identity: sign-in, passwords and accounts. The API only validates the bearer
+token. On each visit the backend copies the user's id (`sub`), email and name into its `users` table, so
+teammates can be found by email ("just-in-time provisioning").
+
+Access is decided per project, by its members (`project_members`):
+
+| Role | Can |
+| --- | --- |
+| Viewer | Read everything and export it |
+| Editor | Also change the pitch, use cases, tasks and ADRs |
+| Owner | Also add and remove members, change roles and delete the project |
+
+The creator of a project is its owner, and a project always keeps at least one owner. Owners add people by
+email in the **Members** tab; the person must have signed in once. Any member can leave. Projects you do not
+belong to answer 404; actions your role does not allow answer 403. See
+[ADR-0001](docs/adr/0001-project-roles-in-the-application-database.md) for why roles live here and not in Keycloak.
+
+The realm ships two local-only users, `dev` / `dev` and `teammate` / `teammate`: delete them before any real
+deployment. Keycloak imports the realm only when it does not exist yet; on an existing setup create extra
+users in the admin console (http://localhost:8180).
 
 ## Pitch
 
@@ -106,7 +122,10 @@ implement the generated interfaces.
 | REST + persistence | `@QuarkusTest` against a real PostgreSQL |
 | Contract | `OpenApiContractTest` keeps the contract and the domain limits aligned |
 
-**Frontend** — feature folders (`features/projects`, `use-cases`, `tasks`) over a `core` layer.
+Every service asks one class, `ProjectAccess`, what the current user may do in a project, so the rules cannot
+drift apart between projects, use cases, tasks, ADRs and exports.
+
+**Frontend** — feature folders (`features/projects`, `use-cases`, `tasks`, `adrs`, `members`) over a `core` layer.
 
 - `core/api`: abstract classes (`ProjectsApi`, …) describe what the UI needs; `Http*Api` classes are the
   adapters. They are bound in one place, `app.config.ts` (dependency inversion).
