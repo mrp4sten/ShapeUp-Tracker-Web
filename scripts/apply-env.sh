@@ -8,9 +8,11 @@
 #   1. Database password  -> ALTER USER inside PostgreSQL
 #   2. Keycloak admin     -> new password in the master realm
 #   3. Your app user      -> created, or updated, in the shapeup realm
-#   4. Keycloak and API   -> recreated so they connect with the new database password
+#   4. Keycloak and API   -> (re)started so they connect with the new database password
 #
-# Usage: edit .env, make sure the stack is running (docker compose up -d), then run scripts/apply-env.sh
+# Usage: edit .env, then run scripts/apply-env.sh. The stack may be running or stopped: the script starts each
+# service in the order that works (database first, then Keycloak with the new password, then the rest).
+# Do not run "docker compose up" between editing .env and running this script.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -38,12 +40,9 @@ for var in DB_USERNAME DB_PASSWORD KEYCLOAK_ADMIN KEYCLOAK_ADMIN_PASSWORD \
   [[ -n "${!var:-}" ]] || { echo "$var is missing or empty in .env (see .env.example)" >&2; exit 1; }
 done
 
-for service in postgres keycloak; do
-  [[ -n "$(docker compose ps --status running -q "$service")" ]] \
-    || { echo "The $service container is not running. Start it with: docker compose up -d $service" >&2; exit 1; }
-done
-
 echo "1/4 Database password"
+# Only the database is needed here; --wait returns once its health check passes
+docker compose --progress quiet up -d --wait postgres
 # Inside the container psql connects through the local socket, which needs no password, so this works even
 # when the old password is unknown. The role name cannot change: it is the one the volume was created with.
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -q -U "$DB_USERNAME" -d postgres -v pw="$DB_PASSWORD" \
@@ -61,6 +60,10 @@ kc() {
 }
 
 echo "2/4 Keycloak admin"
+# (Re)created now, so it connects with the password just set. A Keycloak started before step 1 would still
+# hold the old one.
+echo "    Starting Keycloak (this can take a minute)"
+docker compose --progress quiet up -d --wait --no-deps keycloak
 admin_user="$KEYCLOAK_ADMIN"
 admin_pass="$KEYCLOAK_ADMIN_PASSWORD"
 if ! kc "$admin_user" "$admin_pass" "true"; then
@@ -99,13 +102,7 @@ kc "$KEYCLOAK_ADMIN" "$KEYCLOAK_ADMIN_PASSWORD" '
   [ -z "${failed:-}" ]
   kcadm.sh set-password -r shapeup --userid "$id" --new-password "$APP_USER_PASSWORD"'
 
-echo "4/4 Restarting Keycloak and the API with the new database password"
-# "up -d" recreates a container when its configuration changed, here the database password.
-# Only services that are already running are touched, so nothing new gets built or started.
-running=()
-for service in keycloak backend; do
-  [[ -n "$(docker compose ps --status running -q "$service")" ]] && running+=("$service")
-done
-docker compose up -d --no-deps "${running[@]}"
-
+echo "4/4 Starting the API and the UI"
+# Recreates the API so it also uses the new database password. Images are not rebuilt.
+docker compose --progress quiet up -d
 echo "Done. Sign in at http://localhost:4200 as $APP_USER."

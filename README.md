@@ -46,8 +46,9 @@ variables) only when the realm does not exist. To change them later, edit `.env`
 scripts/apply-env.sh
 ```
 
-It changes each credential where it lives (PostgreSQL, the Keycloak admin, your app user) and restarts
-Keycloak and the API. If Keycloak no longer accepts the admin password in `.env`, it asks for the current one.
+It changes each credential where it lives (PostgreSQL, the Keycloak admin, your app user) and starts the
+services in the order that works: the database, then Keycloak with the new password, then the rest. The stack
+may be running or stopped, but do not run `docker compose up` between editing `.env` and running the script. If Keycloak no longer accepts the admin password in `.env`, it asks for the current one.
 Renaming `APP_USER` keeps your Keycloak id, so you keep your projects. `DB_USERNAME` cannot change on an
 existing database.
 
