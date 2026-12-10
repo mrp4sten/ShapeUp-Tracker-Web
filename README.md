@@ -49,8 +49,8 @@ scripts/apply-env.sh
 It changes each credential where it lives (PostgreSQL, the Keycloak admin, your app user) and starts the
 services in the order that works: the database, then Keycloak with the new password, then the rest. The stack
 may be running or stopped, but do not run `docker compose up` between editing `.env` and running the script. If Keycloak no longer accepts the admin password in `.env`, it asks for the current one.
-Renaming `APP_USER` keeps your Keycloak id, so you keep your projects. `DB_USERNAME` cannot change on an
-existing database.
+Changing `KEYCLOAK_ADMIN` renames the existing admin. Renaming `APP_USER` keeps your Keycloak id, so you keep
+your projects. `DB_USERNAME` cannot change on an existing database.
 
 Variables exported by your shell win over `.env` in `docker compose`. Tools such as the oh-my-zsh `dotenv`
 plugin export `.env` when you enter the folder and keep the old values after you edit it: open a new shell (or

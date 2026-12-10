@@ -6,7 +6,7 @@
 # change where each credential really lives, then restarts the services that read them.
 #
 #   1. Database password  -> ALTER USER inside PostgreSQL
-#   2. Keycloak admin     -> new password in the master realm
+#   2. Keycloak admin     -> new password (and username, if KEYCLOAK_ADMIN changed) in the master realm
 #   3. Your app user      -> created, or updated, in the shapeup realm
 #   4. Keycloak and API   -> (re)started so they connect with the new database password
 #
@@ -73,11 +73,17 @@ if ! kc "$admin_user" "$admin_pass" "true"; then
   read -rsp "    Current admin password: " admin_pass; echo
   kc "$admin_user" "$admin_pass" "true" || { echo "    Wrong admin username or password." >&2; exit 1; }
 fi
-if [[ "$admin_user" != "$KEYCLOAK_ADMIN" ]]; then
-  echo "    Renaming admins is not supported here: create '$KEYCLOAK_ADMIN' in the console (master realm)." >&2
-  exit 1
-fi
-kc "$admin_user" "$admin_pass" 'kcadm.sh set-password -r master --username "$KEYCLOAK_ADMIN" --new-password "$KEYCLOAK_ADMIN_PASSWORD"'
+# Renaming keeps the same account, with its admin roles, instead of leaving a second admin behind
+kc "$admin_user" "$admin_pass" '
+  id=$(kcadm.sh get users -r master -q username="$KC_USER" -q exact=true --fields id --format csv --noquotes | head -1)
+  if [ "$KC_USER" != "$KEYCLOAK_ADMIN" ]; then
+    echo "    Renaming the admin $KC_USER to $KEYCLOAK_ADMIN"
+    kcadm.sh update realms/master -s editUsernameAllowed=true
+    kcadm.sh update "users/$id" -r master -s username="$KEYCLOAK_ADMIN" || failed=1
+    kcadm.sh update realms/master -s editUsernameAllowed=false
+    [ -z "${failed:-}" ]
+  fi
+  kcadm.sh set-password -r master --userid "$id" --new-password "$KEYCLOAK_ADMIN_PASSWORD"'
 
 echo "3/4 Your app user ($APP_USER)"
 # Renaming the realm's original "dev" user keeps its id (the token's sub), and with it the projects it owns.
