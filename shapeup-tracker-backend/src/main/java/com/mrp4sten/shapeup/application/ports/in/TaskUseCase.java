@@ -5,13 +5,13 @@ import java.util.List;
 
 public interface TaskUseCase {
 
-    Task create(Integer useCaseId, String name, String description, String assignedTo);
+    Task create(Integer useCaseId, String name, String description, String assignedTo, List<String> tags);
 
     Task getById(Integer id);
 
     List<Task> getAllByUseCase(Integer useCaseId);
 
-    Task update(Integer id, String name, String description, String assignedTo);
+    Task update(Integer id, String name, String description, String assignedTo, List<String> tags);
 
     /** Sets the task's progress (0–100). Reaching 100 completes it. */
     Task updateProgress(Integer id, int progress);

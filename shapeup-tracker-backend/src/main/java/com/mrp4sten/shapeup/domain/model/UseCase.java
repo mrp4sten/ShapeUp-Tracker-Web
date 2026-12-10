@@ -2,6 +2,7 @@ package com.mrp4sten.shapeup.domain.model;
 
 import com.mrp4sten.shapeup.domain.exception.InvalidDataException;
 import java.time.Instant;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -29,7 +30,14 @@ public class UseCase {
             String flowPreconditions,
             String flowPostconditions,
             String flowBriefCourseAction,
-            int effortTimeHours) {
+            int effortTimeHours,
+            List<String> tags) {
+
+        /** The same use case labelled with these tags. */
+        public Details withTags(List<String> tags) {
+            return new Details(name, actors, scope, level, flowPreconditions, flowPostconditions,
+                    flowBriefCourseAction, effortTimeHours, Tags.normalize(tags));
+        }
 
         public static Details of(
                 String name,
@@ -54,7 +62,8 @@ public class UseCase {
                     Fields.required("flowPreconditions", flowPreconditions),
                     Fields.required("flowPostconditions", flowPostconditions),
                     Fields.required("flowBriefCourseAction", flowBriefCourseAction),
-                    effortTimeHours);
+                    effortTimeHours,
+                    List.of());
         }
     }
 

@@ -31,6 +31,7 @@ public class UseCasePersistenceAdapter implements UseCaseRepositoryPort {
         entity.setFlowPostconditions(details.flowPostconditions());
         entity.setFlowBriefCourseAction(details.flowBriefCourseAction());
         entity.setEffortTimeHours(details.effortTimeHours());
+        entity.setTags(details.tags().toArray(String[]::new));
 
         if (useCase.getId() == null) {
             entity.setProjectId(useCase.getProjectId());
@@ -70,7 +71,8 @@ public class UseCasePersistenceAdapter implements UseCaseRepositoryPort {
                         entity.getFlowPreconditions(),
                         entity.getFlowPostconditions(),
                         entity.getFlowBriefCourseAction(),
-                        entity.getEffortTimeHours()),
+                        entity.getEffortTimeHours(),
+                        List.of(entity.getTags())),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt());
     }

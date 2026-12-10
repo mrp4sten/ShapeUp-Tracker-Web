@@ -26,6 +26,7 @@ public class TaskPersistenceAdapter implements TaskRepositoryPort {
         entity.setDescription(task.getDescription());
         entity.setAssignedTo(task.getAssignedTo());
         entity.setProgress(task.getProgress());
+        entity.setTags(task.getTags().toArray(String[]::new));
 
         if (task.getId() == null) {
             entity.setUseCaseId(task.getUseCaseId());
@@ -63,6 +64,7 @@ public class TaskPersistenceAdapter implements TaskRepositoryPort {
                 entity.getAssignedTo(),
                 entity.getProgress(),
                 entity.getColor(),
+                List.of(entity.getTags()),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt());
     }

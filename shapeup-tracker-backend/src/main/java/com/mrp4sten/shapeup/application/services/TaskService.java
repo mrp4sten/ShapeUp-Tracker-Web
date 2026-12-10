@@ -19,9 +19,11 @@ public class TaskService implements TaskUseCase {
 
     @Override
     @Transactional
-    public Task create(Integer useCaseId, String name, String description, String assignedTo) {
+    public Task create(Integer useCaseId, String name, String description, String assignedTo, List<String> tags) {
         requireUseCase(useCaseId);
-        return repository.save(Task.create(useCaseId, name, description, assignedTo));
+        Task task = Task.create(useCaseId, name, description, assignedTo);
+        task.tag(tags);
+        return repository.save(task);
     }
 
     @Override
@@ -39,9 +41,10 @@ public class TaskService implements TaskUseCase {
 
     @Override
     @Transactional
-    public Task update(Integer id, String name, String description, String assignedTo) {
+    public Task update(Integer id, String name, String description, String assignedTo, List<String> tags) {
         Task task = getById(id);
         task.update(name, description, assignedTo);
+        task.tag(tags);
         return repository.save(task);
     }
 
