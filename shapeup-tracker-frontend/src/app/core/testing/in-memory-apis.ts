@@ -1,11 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, of, throwError } from 'rxjs';
 import { AdrsApi } from '../api/adrs.api';
+import { MembersApi } from '../api/members.api';
 import { ExportFormat, ProjectsApi } from '../api/projects.api';
 import { TasksApi } from '../api/tasks.api';
 import { UseCasesApi } from '../api/use-cases.api';
 import { Adr, AdrInput } from '../models/adr';
-import { Pitch, Project, ProjectInput } from '../models/project';
+import { Member } from '../models/member';
+import { Pitch, Project, ProjectInput, ProjectRole } from '../models/project';
 import { Task, TaskInput } from '../models/task';
 import { UseCase, UseCaseInput } from '../models/use-case';
 
@@ -35,6 +37,13 @@ abstract class InMemory {
 export class InMemoryProjectsApi extends InMemory implements ProjectsApi {
   projects: Project[] = [];
 
+  /** Stores a project with a chosen id and role, e.g. the project a use case under test belongs to. */
+  seed(id: number, role: ProjectRole = 'OWNER', name = `Project ${id}`): Project {
+    const project: Project = { id, name, appetiteWeeks: 6, pitch: { problem: '', solution: '', rabbitHoles: '', noGos: '' }, createdAt: NOW, updatedAt: NOW, role };
+    this.projects.push(project);
+    return project;
+  }
+
   list() {
     return this.respond(() => [...this.projects]);
   }
@@ -43,7 +52,7 @@ export class InMemoryProjectsApi extends InMemory implements ProjectsApi {
   }
   create(input: ProjectInput) {
     return this.respond(() => {
-      const project = { id: this.nextId++, ...input, pitch: { problem: '', solution: '', rabbitHoles: '', noGos: '' }, createdAt: NOW, updatedAt: NOW };
+      const project: Project = { id: this.nextId++, ...input, pitch: { problem: '', solution: '', rabbitHoles: '', noGos: '' }, createdAt: NOW, updatedAt: NOW, role: 'OWNER' };
       this.projects.push(project);
       return project;
     });
@@ -180,6 +189,41 @@ export class InMemoryAdrsApi extends InMemory implements AdrsApi {
   delete(id: number) {
     return this.respond(() => {
       this.adrs = this.adrs.filter((a) => a.id !== id);
+    });
+  }
+}
+
+export class InMemoryMembersApi extends InMemory implements MembersApi {
+  /** Members per project id. */
+  members: Record<number, Member[]> = {};
+  /** People who have signed in, by email: only they can be added. */
+  knownUsers: Record<string, { id: string; name: string }> = {};
+
+  list(projectId: number) {
+    return this.respond(() => [...(this.members[projectId] ?? [])]);
+  }
+  add(projectId: number, email: string, role: ProjectRole) {
+    const known = this.knownUsers[email.trim().toLowerCase()];
+    if (!known) {
+      return throwError(() => apiError(`No user with email ${email} has signed in yet.`, 404));
+    }
+    return this.respond(() => {
+      const member: Member = { user: { ...known, email: email.trim().toLowerCase() }, role };
+      this.members[projectId] = [...(this.members[projectId] ?? []), member];
+      return member;
+    });
+  }
+  changeRole(projectId: number, userId: string, role: ProjectRole) {
+    return this.respond(() => {
+      const list = this.members[projectId] ?? [];
+      const changed = { ...list.find((m) => m.user.id === userId)!, role };
+      this.members[projectId] = list.map((m) => (m.user.id === userId ? changed : m));
+      return changed;
+    });
+  }
+  remove(projectId: number, userId: string) {
+    return this.respond(() => {
+      this.members[projectId] = (this.members[projectId] ?? []).filter((m) => m.user.id !== userId);
     });
   }
 }

@@ -4,17 +4,21 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { vi } from 'vitest';
 import { AdrsApi } from '../../core/api/adrs.api';
+import { MembersApi } from '../../core/api/members.api';
 import { ProjectsApi } from '../../core/api/projects.api';
 import { TasksApi } from '../../core/api/tasks.api';
 import { UseCasesApi } from '../../core/api/use-cases.api';
 import {
   InMemoryAdrsApi,
+  InMemoryMembersApi,
   InMemoryProjectsApi,
   InMemoryTasksApi,
   InMemoryUseCasesApi,
   apiError,
   sampleUseCaseInput,
 } from '../../core/testing/in-memory-apis';
+import { Auth } from '../../core/auth/auth';
+import { InMemoryAuth } from '../../core/testing/in-memory-auth';
 import { FileDownloader } from '../../shared/file-downloader';
 import { ProjectDetailPage } from './project-detail-page';
 
@@ -24,7 +28,7 @@ describe('ProjectDetailPage', () => {
   let fixture: ComponentFixture<ProjectDetailPage>;
   const el = () => fixture.nativeElement as HTMLElement;
 
-  async function render(id = '1', tab?: 'pitch' | 'use-cases' | 'adrs') {
+  async function render(id = '1', tab?: 'pitch' | 'use-cases' | 'adrs' | 'members') {
     fixture = TestBed.createComponent(ProjectDetailPage);
     fixture.componentRef.setInput('id', id);
     fixture.componentRef.setInput('tab', tab);
@@ -42,8 +46,39 @@ describe('ProjectDetailPage', () => {
         { provide: UseCasesApi, useValue: useCases },
         { provide: TasksApi, useValue: new InMemoryTasksApi() },
         { provide: AdrsApi, useValue: new InMemoryAdrsApi() },
+        { provide: MembersApi, useValue: new InMemoryMembersApi() },
+        { provide: Auth, useValue: new InMemoryAuth() },
       ],
     });
+  });
+
+  it('shows a viewer what the project holds but no way to change it', async () => {
+    projects.projects[0] = { ...projects.projects[0], role: 'VIEWER' };
+    await render('1', 'use-cases');
+
+    const labels = [...el().querySelectorAll('button')].map((b) => b.textContent?.trim());
+    expect(el().textContent).toContain('Viewer');
+    expect(labels).toContain('Export PDF');
+    expect(labels).not.toContain('Edit');
+    expect(labels).not.toContain('Delete');
+    expect(labels).not.toContain('Add use case');
+    expect(labels).not.toContain('Edit pitch');
+  });
+
+  it('lets editors change content but not delete the project', async () => {
+    projects.projects[0] = { ...projects.projects[0], role: 'EDITOR' };
+    await render('1', 'use-cases');
+
+    const labels = [...el().querySelectorAll('button')].map((b) => b.textContent?.trim());
+    expect(labels).toContain('Edit');
+    expect(labels).toContain('Add use case');
+    expect(labels).not.toContain('Delete');
+  });
+
+  it('shows the members tab', async () => {
+    await render('1', 'members');
+
+    expect(el().querySelector('app-member-section')).not.toBeNull();
   });
 
   it('shows the project with its use cases and total effort', async () => {

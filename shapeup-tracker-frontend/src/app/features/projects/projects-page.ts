@@ -2,7 +2,7 @@ import { Component, OnInit, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { errorMessage } from '../../core/api/error-message';
 import { ProjectsApi } from '../../core/api/projects.api';
-import { Project, ProjectInput } from '../../core/models/project';
+import { Project, ProjectInput, canManage, roleLabel } from '../../core/models/project';
 import { Alert } from '../../shared/alert';
 import { ProjectForm } from './project-form';
 
@@ -33,8 +33,13 @@ import { ProjectForm } from './project-form';
               <li class="card flex items-center justify-between">
                 <a class="font-medium text-accent hover:underline" [routerLink]="['/projects', project.id]">{{ project.name }}</a>
                 <span class="flex items-center gap-3">
+                  @if (project.role !== 'OWNER') {
+                    <span class="rounded-full bg-surface-2 px-2 py-0.5 text-xs text-ink-2">{{ roleLabel(project.role) }}</span>
+                  }
                   <span class="text-sm muted">{{ project.appetiteWeeks }} {{ project.appetiteWeeks === 1 ? 'week' : 'weeks' }}</span>
-                  <button class="btn-danger" type="button" (click)="remove(project)">Delete</button>
+                  @if (canManage(project.role)) {
+                    <button class="btn-danger" type="button" (click)="remove(project)">Delete</button>
+                  }
                 </span>
               </li>
             }
@@ -53,6 +58,8 @@ export class ProjectsPage implements OnInit {
   private readonly api = inject(ProjectsApi);
   private readonly form = viewChild.required(ProjectForm);
 
+  protected readonly canManage = canManage;
+  protected readonly roleLabel = roleLabel;
   protected readonly projects = signal<Project[]>([]);
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
