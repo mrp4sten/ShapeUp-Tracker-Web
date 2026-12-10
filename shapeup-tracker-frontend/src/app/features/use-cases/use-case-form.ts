@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, input, output } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { USE_CASE_LIMITS, UseCase, UseCaseInput } from '../../core/models/use-case';
+import { parseTags, tagsValidator } from '../../shared/tags';
 
 const required = [Validators.required, Validators.pattern(/\S/)];
 
@@ -33,6 +34,11 @@ const required = [Validators.required, Validators.pattern(/\S/)];
         <span class="label">Effort (hours)</span>
         <input class="input" type="number" formControlName="effortTimeHours" />
         @if (showError('effortTimeHours')) { <p class="field-error">At least {{ limits.effortMin }} hour.</p> }
+      </label>
+      <label class="block sm:col-span-2">
+        <span class="label">Tags (optional)</span>
+        <input class="input" formControlName="tags" placeholder="Comma separated, e.g. backend, payments" />
+        @if (form.controls.tags.errors) { <p class="field-error">Up to 10 tags of 30 characters each.</p> }
       </label>
       <label class="block sm:col-span-2">
         <span class="label">Preconditions</span>
@@ -71,6 +77,7 @@ export class UseCaseForm implements OnInit {
     flowPreconditions: ['', required],
     flowPostconditions: ['', required],
     flowBriefCourseAction: ['', required],
+    tags: ['', tagsValidator],
     effortTimeHours: [1, [Validators.required, Validators.min(USE_CASE_LIMITS.effortMin)]],
   });
 
@@ -86,6 +93,7 @@ export class UseCaseForm implements OnInit {
         flowPostconditions: initial.flowPostconditions,
         flowBriefCourseAction: initial.flowBriefCourseAction,
         effortTimeHours: initial.effortTimeHours,
+        tags: initial.tags.join(', '),
       });
     }
   }
@@ -105,6 +113,7 @@ export class UseCaseForm implements OnInit {
       flowPostconditions: v.flowPostconditions.trim(),
       flowBriefCourseAction: v.flowBriefCourseAction.trim(),
       effortTimeHours: Number(v.effortTimeHours),
+      tags: parseTags(v.tags),
     });
   }
 

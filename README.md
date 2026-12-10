@@ -64,6 +64,11 @@ delete it before any real deployment.
 Each project has a Shape Up pitch in its **Pitch** tab: problem, solution, rabbit holes and no-gos, next to the appetite.
 Every part is optional, and the tab shows how many are written. The exported document starts with the pitch.
 
+## Tags
+
+Use cases and tasks accept up to 10 free tags, typed as a comma separated list. They are stored in lower case.
+Click a tag above a list to filter it.
+
 ## Architecture decision records
 
 Each project keeps its own ADRs, numbered ADR-001, ADR-002... with status (proposed, accepted, rejected,

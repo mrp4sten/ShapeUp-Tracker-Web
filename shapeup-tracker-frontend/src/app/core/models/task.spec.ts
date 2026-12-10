@@ -2,7 +2,7 @@ import { Task, averageProgress, isCompleted } from './task';
 
 const task = (progress: number): Task => ({
   id: 1, useCaseId: 1, name: 'T', description: null, assignedTo: null,
-  progress, color: '#3987e5', createdAt: '', updatedAt: '',
+  progress, tags: [], color: '#3987e5', createdAt: '', updatedAt: '',
 });
 
 describe('task helpers', () => {

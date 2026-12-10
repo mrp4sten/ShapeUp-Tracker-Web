@@ -79,7 +79,7 @@ describe('HTTP API adapters', () => {
       flowPreconditions: 'pre',
       flowPostconditions: 'post',
       flowBriefCourseAction: 'flow',
-      effortTimeHours: 8,
+      effortTimeHours: 8, tags: [],
     };
 
     api.listByProject(2).subscribe();

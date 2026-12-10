@@ -55,6 +55,7 @@ describe('ProjectDetailPage', () => {
     expect(el().textContent).toContain('Pay an invoice');
     expect(el().textContent).toContain('Refund');
     expect(el().textContent).toContain('20 h estimated');
+    expect(el().textContent).toContain('UC-1');
   });
 
   it('downloads the export with a file name taken from the project', async () => {
@@ -97,7 +98,7 @@ describe('ProjectDetailPage', () => {
     [...el().querySelectorAll('button')].find((b) => b.textContent === 'Add use case')!.click();
     await fixture.whenStable();
 
-    for (const [control, value] of Object.entries({ ...sampleUseCaseInput, effortTimeHours: '8' })) {
+    for (const [control, value] of Object.entries({ ...sampleUseCaseInput, effortTimeHours: '8', tags: 'Billing, API' })) {
       const field = el().querySelector<HTMLInputElement>(`[formControlName=${control}]`)!;
       field.value = value;
       field.dispatchEvent(new Event('input'));
@@ -106,7 +107,7 @@ describe('ProjectDetailPage', () => {
     await fixture.whenStable();
 
     expect(useCases.useCases).toHaveLength(1);
-    expect(useCases.useCases[0]).toMatchObject({ projectId: 1, name: 'Pay an invoice', effortTimeHours: 8 });
+    expect(useCases.useCases[0]).toMatchObject({ projectId: 1, name: 'Pay an invoice', effortTimeHours: 8, tags: ['billing', 'api'] });
     expect(el().textContent).toContain('Pay an invoice');
   });
 
@@ -178,5 +179,17 @@ describe('ProjectDetailPage', () => {
     expect(el().querySelector('app-pitch-section form')).toBeNull();
     expect(el().querySelector('app-pitch-section li')?.textContent).toContain('No mobile app');
     expect(el().textContent).toContain('Pitch 1/4');
+  });
+
+  it('filters use cases by tag', async () => {
+    useCases.create(1, { ...sampleUseCaseInput, tags: ['api'] }).subscribe();
+    useCases.create(1, { ...sampleUseCaseInput, name: 'Refund' }).subscribe();
+    await render('1', 'use-cases');
+
+    el().querySelector<HTMLButtonElement>('app-tag-filter button')!.click();
+    await fixture.whenStable();
+
+    expect(el().textContent).toContain('Pay an invoice');
+    expect(el().textContent).not.toContain('Refund');
   });
 });

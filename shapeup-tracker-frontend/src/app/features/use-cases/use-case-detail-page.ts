@@ -5,18 +5,19 @@ import { Observable, forkJoin } from 'rxjs';
 import { errorMessage } from '../../core/api/error-message';
 import { TasksApi } from '../../core/api/tasks.api';
 import { UseCasesApi } from '../../core/api/use-cases.api';
-import { Task, TaskInput, averageProgress, isCompleted } from '../../core/models/task';
-import { UseCase, UseCaseInput } from '../../core/models/use-case';
+import { Task, TaskInput, averageProgress, isCompleted, taskLabel } from '../../core/models/task';
+import { UseCase, UseCaseInput, useCaseLabel } from '../../core/models/use-case';
 import { Alert } from '../../shared/alert';
 import { MarkdownText } from '../../shared/markdown-text';
 import { ProgressBar } from '../../shared/progress-bar';
+import { TagFilter, TagList, allTags, withTag } from '../../shared/tags';
 import { TaskHill } from '../../shared/task-hill';
 import { TaskForm } from '../tasks/task-form';
 import { UseCaseForm } from './use-case-form';
 
 @Component({
   selector: 'app-use-case-detail-page',
-  imports: [RouterLink, NgTemplateOutlet, Alert, UseCaseForm, TaskForm, TaskHill, ProgressBar, MarkdownText],
+  imports: [RouterLink, NgTemplateOutlet, Alert, UseCaseForm, TaskForm, TaskHill, ProgressBar, MarkdownText, TagList, TagFilter],
   template: `
     @if (useCase(); as u) {
       <a class="text-sm text-accent hover:underline" [routerLink]="['/projects', u.projectId, 'use-cases']">← Use cases</a>
@@ -36,8 +37,9 @@ import { UseCaseForm } from './use-case-form';
       } @else {
         <header class="mb-6 mt-2 flex items-start justify-between gap-4">
           <div>
-            <h1 class="text-2xl font-semibold">{{ u.name }}</h1>
+            <h1 class="text-2xl font-semibold"><span class="muted mr-1 font-mono text-base font-normal">{{ useCaseLabel(u.id) }}</span>{{ u.name }}</h1>
             <p class="text-sm muted">{{ u.level }} · {{ u.scope }} · {{ u.effortTimeHours }} h</p>
+            <app-tag-list class="mt-1" [tags]="u.tags" />
           </div>
           <div class="flex gap-2">
             <button class="btn-secondary" type="button" (click)="editing.set(true)">Edit</button>
@@ -59,7 +61,7 @@ import { UseCaseForm } from './use-case-form';
             <p class="mb-1 text-sm font-medium">Use case progress</p>
             <app-progress-bar [value]="overall()" label="Use case progress" />
           </div>
-          <p class="muted text-sm">{{ completed().length }} of {{ tasks().length }} tasks completed</p>
+          <p class="muted text-sm">{{ doneCount() }} of {{ tasks().length }} tasks completed</p>
         </div>
         <h2 class="mb-2 text-lg font-semibold">Hill chart</h2>
         <app-task-hill [tasks]="tasks()" [groups]="groups()" (taskUpdated)="replaceTask($event)" (failed)="error.set($event)" />
@@ -67,6 +69,7 @@ import { UseCaseForm } from './use-case-form';
 
       <section>
         <h2 class="mb-3 text-lg font-semibold">Tasks</h2>
+        <app-tag-filter [tags]="taskTags()" [(selected)]="tagFilter" />
         <div class="grid gap-6 md:grid-cols-3">
           <div class="space-y-6 md:col-span-2">
             <div>
@@ -108,10 +111,11 @@ import { UseCaseForm } from './use-case-form';
             <div class="min-w-0">
               <p class="flex items-center gap-2 font-medium">
                 <span class="size-3 shrink-0 rounded-full" [style.background]="task.color" aria-hidden="true"></span>
-                <span [class.line-through]="isDone(task)">{{ task.name }}</span>
+                <span [class.line-through]="isDone(task)"><span class="muted mr-1 font-mono text-xs font-normal">{{ taskLabel(task.id) }}</span>{{ task.name }}</span>
                 @if (isDone(task)) { <span class="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-normal text-ink-2">✓ Completed</span> }
               </p>
               @if (task.description) { <p class="text-sm text-ink-2">{{ task.description }}</p> }
+              <app-tag-list [tags]="task.tags" />
               @if (task.assignedTo) { <p class="muted text-xs">Assigned to {{ task.assignedTo }}</p> }
             </div>
             <div class="flex shrink-0 gap-1">
@@ -147,9 +151,16 @@ export class UseCaseDetailPage implements OnInit {
 
   protected readonly useCase = signal<UseCase | null>(null);
   protected readonly tasks = signal<Task[]>([]);
-  protected readonly pending = computed(() => this.tasks().filter((t) => !isCompleted(t)));
-  protected readonly completed = computed(() => this.tasks().filter(isCompleted));
+  protected readonly tagFilter = signal<string | null>(null);
+  protected readonly taskTags = computed(() => allTags(this.tasks()));
+  /** The tag filter only narrows the lists: progress and the hill chart keep counting every task. */
+  private readonly shown = computed(() => withTag(this.tasks(), this.tagFilter()));
+  protected readonly pending = computed(() => this.shown().filter((t) => !isCompleted(t)));
+  protected readonly completed = computed(() => this.shown().filter(isCompleted));
+  protected readonly doneCount = computed(() => this.tasks().filter(isCompleted).length);
   protected readonly overall = computed(() => averageProgress(this.tasks()));
+  protected readonly useCaseLabel = useCaseLabel;
+  protected readonly taskLabel = taskLabel;
   protected readonly isDone = isCompleted;
   protected readonly groups = computed(() => {
     const u = this.useCase();
