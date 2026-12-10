@@ -48,6 +48,15 @@
       "lastName": "User",
       "enabled": true,
       "credentials": [{ "type": "password", "value": "dev", "temporary": false }]
+    },
+    {
+      "username": "teammate",
+      "email": "teammate@example.com",
+      "emailVerified": true,
+      "firstName": "Team",
+      "lastName": "Mate",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "teammate", "temporary": false }]
     }
   ]
 }
