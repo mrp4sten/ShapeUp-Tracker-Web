@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Applies the credentials in .env to a setup that already has data.
+#
+# PostgreSQL, the Keycloak admin and the realm users are created from .env only on the very first start
+# (empty volume, missing realm). After that, editing .env changes nothing by itself. This script does the
+# change where each credential really lives, then restarts the services that read them.
+#
+#   1. Database password  -> ALTER USER inside PostgreSQL
+#   2. Keycloak admin     -> new password in the master realm
+#   3. Your app user      -> created, or updated, in the shapeup realm
+#   4. Keycloak and API   -> recreated so they connect with the new database password
+#
+# Usage: edit .env, make sure the stack is running (docker compose up -d), then run scripts/apply-env.sh
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+[[ -f .env ]] || { echo "No .env found. Start with: cp .env.example .env" >&2; exit 1; }
+
+# docker compose prefers variables exported by the shell over .env. Remember them to warn below.
+declare -A from_shell=()
+for var in DB_USERNAME DB_PASSWORD DB_PORT KEYCLOAK_ADMIN KEYCLOAK_ADMIN_PASSWORD \
+           APP_USER APP_USER_EMAIL APP_USER_FIRST_NAME APP_USER_LAST_NAME APP_USER_PASSWORD; do
+  [[ -n "${!var+set}" ]] && from_shell[$var]="${!var}"
+done
+
+# Exported so every docker compose call below uses the values of .env
+set -a; source .env; set +a
+
+for var in "${!from_shell[@]}"; do
+  if [[ "${from_shell[$var]}" != "${!var:-}" ]]; then
+    echo "Warning: your shell exports $var with a value different from .env. This script uses .env, but a plain" >&2
+    echo "         'docker compose up' would use the shell's. Remove it from your shell profile, or run: unset $var" >&2
+  fi
+done
+
+for var in DB_USERNAME DB_PASSWORD KEYCLOAK_ADMIN KEYCLOAK_ADMIN_PASSWORD \
+           APP_USER APP_USER_EMAIL APP_USER_FIRST_NAME APP_USER_LAST_NAME APP_USER_PASSWORD; do
+  [[ -n "${!var:-}" ]] || { echo "$var is missing or empty in .env (see .env.example)" >&2; exit 1; }
+done
+
+for service in postgres keycloak; do
+  [[ -n "$(docker compose ps --status running -q "$service")" ]] \
+    || { echo "The $service container is not running. Start it with: docker compose up -d $service" >&2; exit 1; }
+done
+
+echo "1/4 Database password"
+# Inside the container psql connects through the local socket, which needs no password, so this works even
+# when the old password is unknown. The role name cannot change: it is the one the volume was created with.
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -q -U "$DB_USERNAME" -d postgres -v pw="$DB_PASSWORD" \
+  <<< "ALTER USER CURRENT_USER PASSWORD :'pw';" \
+  || { echo "    Could not sign in as '$DB_USERNAME'. DB_USERNAME must stay the user the database was created with." >&2; exit 1; }
+
+# kcadm runs inside the Keycloak container; values travel as environment variables, not in the command line
+kc() {
+  docker compose exec -T -e KC_USER="$1" -e KC_PASS="$2" -e APP_USER -e APP_USER_EMAIL -e APP_USER_FIRST_NAME \
+    -e APP_USER_LAST_NAME -e APP_USER_PASSWORD -e KEYCLOAK_ADMIN -e KEYCLOAK_ADMIN_PASSWORD keycloak bash -c "
+      set -e
+      export PATH=\$PATH:/opt/keycloak/bin
+      kcadm.sh config credentials --server http://localhost:8180 --realm master --user \"\$KC_USER\" --password \"\$KC_PASS\" >/dev/null 2>&1
+      $3" < /dev/null  # keep the terminal's input for the password prompt below
+}
+
+echo "2/4 Keycloak admin"
+admin_user="$KEYCLOAK_ADMIN"
+admin_pass="$KEYCLOAK_ADMIN_PASSWORD"
+if ! kc "$admin_user" "$admin_pass" "true"; then
+  # .env already holds the new password, so ask for the one Keycloak still has
+  echo "    Keycloak did not accept the admin in .env (normal if you just changed it)."
+  read -rp  "    Current admin username [$KEYCLOAK_ADMIN]: " input; admin_user="${input:-$KEYCLOAK_ADMIN}"
+  read -rsp "    Current admin password: " admin_pass; echo
+  kc "$admin_user" "$admin_pass" "true" || { echo "    Wrong admin username or password." >&2; exit 1; }
+fi
+if [[ "$admin_user" != "$KEYCLOAK_ADMIN" ]]; then
+  echo "    Renaming admins is not supported here: create '$KEYCLOAK_ADMIN' in the console (master realm)." >&2
+  exit 1
+fi
+kc "$admin_user" "$admin_pass" 'kcadm.sh set-password -r master --username "$KEYCLOAK_ADMIN" --new-password "$KEYCLOAK_ADMIN_PASSWORD"'
+
+echo "3/4 Your app user ($APP_USER)"
+# Renaming the realm's original "dev" user keeps its id (the token's sub), and with it the projects it owns.
+# A brand-new user would start with no projects.
+kc "$KEYCLOAK_ADMIN" "$KEYCLOAK_ADMIN_PASSWORD" '
+  id_of() { kcadm.sh get users -r shapeup -q username="$1" -q exact=true --fields id --format csv --noquotes 2>/dev/null | head -1; }
+  id=$(id_of "$APP_USER")
+  if [ -z "$id" ] && [ "$APP_USER" != dev ] && [ -n "$(id_of dev)" ]; then
+    id=$(id_of dev)
+    echo "    Renaming the user dev to $APP_USER (same id, so it keeps its projects)"
+  fi
+  if [ -z "$id" ]; then
+    echo "    Creating $APP_USER"
+    kcadm.sh create users -r shapeup -s username="$APP_USER" -s enabled=true >/dev/null
+    id=$(id_of "$APP_USER")
+  fi
+  # Usernames are read-only in this realm, so allow editing them only for this update
+  kcadm.sh update realms/shapeup -s editUsernameAllowed=true
+  kcadm.sh update "users/$id" -r shapeup -s username="$APP_USER" -s email="$APP_USER_EMAIL" -s emailVerified=true \
+    -s firstName="$APP_USER_FIRST_NAME" -s lastName="$APP_USER_LAST_NAME" || failed=1
+  kcadm.sh update realms/shapeup -s editUsernameAllowed=false
+  [ -z "${failed:-}" ]
+  kcadm.sh set-password -r shapeup --userid "$id" --new-password "$APP_USER_PASSWORD"'
+
+echo "4/4 Restarting Keycloak and the API with the new database password"
+# "up -d" recreates a container when its configuration changed, here the database password.
+# Only services that are already running are touched, so nothing new gets built or started.
+running=()
+for service in keycloak backend; do
+  [[ -n "$(docker compose ps --status running -q "$service")" ]] && running+=("$service")
+done
+docker compose up -d --no-deps "${running[@]}"
+
+echo "Done. Sign in at http://localhost:4200 as $APP_USER."
