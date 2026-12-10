@@ -1,5 +1,5 @@
 # The whole app, built from source: docker compose up -d --build
-#   UI       http://localhost:4200   (sign in with the realm's dev user)
+#   UI       http://localhost:4200   (sign in with APP_USER / APP_USER_PASSWORD from .env)
 #   API      http://localhost:8090
 #   Keycloak http://localhost:8180   (admin console)
 # For development with live reload run only the infrastructure: docker compose up -d postgres keycloak
@@ -7,6 +7,7 @@ services:
   postgres:
     image: postgres:18
     environment:
+      # Only used when the volume is empty (first start). To change them later run scripts/apply-env.sh
       POSTGRES_USER: ${DB_USERNAME}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: postgres # db/shapeup.sql creates the shapeup database itself
@@ -27,8 +28,15 @@ services:
     image: quay.io/keycloak/keycloak:26.4
     command: ["start-dev", "--import-realm"]
     environment:
+      # Like POSTGRES_* above, these only act on the first start; afterwards use scripts/apply-env.sh
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      # Your user in the app, read by the ${...} placeholders of keycloak/shapeup-realm.json
+      APP_USER: ${APP_USER:-dev}
+      APP_USER_EMAIL: ${APP_USER_EMAIL:-dev@example.com}
+      APP_USER_FIRST_NAME: ${APP_USER_FIRST_NAME:-Dev}
+      APP_USER_LAST_NAME: ${APP_USER_LAST_NAME:-User}
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD:-dev}
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
       KC_DB_USERNAME: ${DB_USERNAME}
