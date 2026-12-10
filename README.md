@@ -15,18 +15,45 @@ keycloak/                    Keycloak realm `shapeup` (imported on first start)
 Only Docker is needed. Everything is built from source inside the images.
 
 ```shell
-cp .env.example .env              # choose passwords
+cp .env.example .env              # choose your users and passwords
 docker compose up -d --build      # PostgreSQL, Keycloak, API and UI
 ```
 
 | What | Where |
 | --- | --- |
-| UI | http://localhost:4200 (local user `dev` / `dev`) |
+| UI | http://localhost:4200 (`APP_USER` / `APP_USER_PASSWORD` from `.env`) |
 | API | http://localhost:8090 (docs at `/q/swagger-ui`) |
 | Keycloak admin | http://localhost:8180 (`KEYCLOAK_ADMIN` from `.env`) |
 
 Stop with `docker compose down`; add `-v` to also wipe the data (database and Keycloak users).
 The first start is slow while Maven and npm download dependencies; later builds reuse the cache.
+
+### Credentials (`.env`)
+
+Every credential comes from `.env`, which git ignores; `.env.example` lists them all.
+
+| Variables | What they are |
+| --- | --- |
+| `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL superuser. Keycloak and the API connect with it. |
+| `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD` | Keycloak admin console |
+| `APP_USER`, `APP_USER_PASSWORD`, `APP_USER_EMAIL`, `APP_USER_FIRST_NAME`, `APP_USER_LAST_NAME` | Your user in the app |
+
+They are applied **only on the first start**: PostgreSQL reads them when its volume is empty, Keycloak
+creates its admin once and imports `keycloak/shapeup-realm.json` (whose `${APP_USER}` placeholders read these
+variables) only when the realm does not exist. To change them later, edit `.env` and run:
+
+```shell
+scripts/apply-env.sh
+```
+
+It changes each credential where it lives (PostgreSQL, the Keycloak admin, your app user) and restarts
+Keycloak and the API. If Keycloak no longer accepts the admin password in `.env`, it asks for the current one.
+Renaming `APP_USER` keeps your Keycloak id, so you keep your projects. `DB_USERNAME` cannot change on an
+existing database.
+
+Variables exported by your shell win over `.env` in `docker compose`. Tools such as the oh-my-zsh `dotenv`
+plugin export `.env` when you enter the folder and keep the old values after you edit it: open a new shell (or
+`cd` out and back) after changing `.env`. The script warns when the two differ.
 
 **Ports in use?** The host ports are fixed (4200, 8090, 8180) because the Keycloak realm and the UI
 config point at them. Only PostgreSQL's can change: set `DB_PORT` in `.env` (default 5432).
@@ -37,12 +64,12 @@ Run only the infrastructure in containers and the apps on your machine:
 
 ```shell
 docker compose up -d postgres keycloak
-cp .env.example shapeup-tracker-backend/.env             # the backend dev mode reads its own copy
+cp .env shapeup-tracker-backend/.env                     # the backend dev mode reads its own copy
 (cd shapeup-tracker-backend && ./mvnw quarkus:dev)       # API on http://localhost:8090
 (cd shapeup-tracker-frontend && npm install && npm start) # UI on http://localhost:4200
 ```
 
-If you already run a PostgreSQL on port 5432, set `DB_PORT` (and the backend's datasource URL) or skip
+If you already run a PostgreSQL on port 5432, set `DB_PORT` (the backend's dev mode reads it too) or skip
 the postgres container and run `db/shapeup.sql` in yours to create the empty database. Reset the compose database with `docker compose down -v`.
 
 ## Database changes
@@ -71,8 +98,8 @@ email in the **Members** tab; the person must have signed in once. Any member ca
 belong to answer 404; actions your role does not allow answer 403. See
 [ADR-0001](docs/adr/0001-project-roles-in-the-application-database.md) for why roles live here and not in Keycloak.
 
-The realm ships two local-only users, `dev` / `dev` and `teammate` / `teammate`: delete them before any real
-deployment. Keycloak imports the realm only when it does not exist yet; on an existing setup create extra
+The realm creates your user from `APP_USER*` in `.env`, plus a local-only `teammate` / `teammate` for trying
+roles: delete it before any real deployment. Keycloak imports the realm only when it does not exist yet; on an existing setup create extra
 users in the admin console (http://localhost:8180).
 
 ## Pitch
