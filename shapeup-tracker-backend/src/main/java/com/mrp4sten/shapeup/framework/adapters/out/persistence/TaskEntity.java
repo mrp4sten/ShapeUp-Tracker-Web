@@ -37,6 +37,9 @@ public class TaskEntity {
     @Column(nullable = false, updatable = false, length = 7)
     private String color;
 
+    @Column(nullable = false, columnDefinition = "text[]")
+    private String[] tags;
+
     @Column(name = "use_case_id", nullable = false, updatable = false)
     private Integer useCaseId;
 

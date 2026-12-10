@@ -686,6 +686,14 @@ components:
       description: Data sent when creating or replacing a use case. Text values are trimmed and cannot be blank.
       required: [name, actors, scope, level, flowPreconditions, flowPostconditions, flowBriefCourseAction, effortTimeHours]
       properties:
+        tags:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 30
+          description: Free labels, stored in lower case without repeats.
+          example: [backend, payments]
         name:
           type: string
           maxLength: 100
@@ -720,7 +728,7 @@ components:
     UseCaseResponse:
       type: object
       description: A stored use case
-      required: [id, projectId, name, actors, scope, level, flowPreconditions, flowPostconditions, flowBriefCourseAction, effortTimeHours, createdAt, updatedAt]
+      required: [id, projectId, name, actors, scope, level, flowPreconditions, flowPostconditions, flowBriefCourseAction, effortTimeHours, createdAt, updatedAt, tags]
       properties:
         id:
           type: integer
@@ -747,6 +755,14 @@ components:
         effortTimeHours:
           type: integer
           format: int32
+        tags:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 30
+          description: Free labels, stored in lower case without repeats.
+          example: [backend, payments]
         createdAt:
           type: string
           format: date-time
@@ -759,6 +775,14 @@ components:
       description: Data sent when creating or replacing a task. Blank text values are stored as empty.
       required: [name]
       properties:
+        tags:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 30
+          description: Free labels, stored in lower case without repeats.
+          example: [backend, payments]
         name:
           type: string
           maxLength: 100
@@ -787,7 +811,7 @@ components:
     TaskResponse:
       type: object
       description: A stored task
-      required: [id, useCaseId, name, progress, color, createdAt, updatedAt]
+      required: [id, useCaseId, name, progress, color, createdAt, updatedAt, tags]
       properties:
         id:
           type: integer
@@ -811,6 +835,14 @@ components:
           pattern: '^#[0-9a-fA-F]{6}$'
           description: Colour picked at random when the task was created, as #rrggbb.
           example: "#3987e5"
+        tags:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 30
+          description: Free labels, stored in lower case without repeats.
+          example: [backend, payments]
         description:
           type: string
           nullable: true

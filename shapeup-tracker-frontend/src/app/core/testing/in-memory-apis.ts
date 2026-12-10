@@ -118,6 +118,7 @@ export class InMemoryTasksApi extends InMemory implements TasksApi {
         assignedTo: input.assignedTo ?? null,
         progress: 0,
         color: '#3987e5',
+        tags: input.tags ?? [],
         createdAt: NOW,
         updatedAt: NOW,
       };
@@ -133,6 +134,7 @@ export class InMemoryTasksApi extends InMemory implements TasksApi {
         name: input.name,
         description: input.description ?? null,
         assignedTo: input.assignedTo ?? null,
+        tags: input.tags ?? [],
       };
       return this.tasks[index];
     });
@@ -201,4 +203,5 @@ export const sampleUseCaseInput: UseCaseInput = {
   flowPostconditions: 'Invoice paid',
   flowBriefCourseAction: 'Pick and pay',
   effortTimeHours: 16,
+  tags: [],
 };

@@ -48,7 +48,7 @@ class TaskServiceTest {
     }
 
     private static Task stored(int id) {
-        return Task.restore(id, 1, "Stored", null, null, 0, "#3987e5", Instant.EPOCH, Instant.EPOCH);
+        return Task.restore(id, 1, "Stored", null, null, 0, "#3987e5", java.util.List.of(), Instant.EPOCH, Instant.EPOCH);
     }
 
     @Test
@@ -56,7 +56,7 @@ class TaskServiceTest {
         useCaseExists(1);
         when(repository.save(any(Task.class))).thenAnswer(call -> call.getArgument(0));
 
-        Task created = service.create(1, " Build form ", "  ", "Ana");
+        Task created = service.create(1, " Build form ", "  ", "Ana", null);
 
         assertEquals(1, created.getUseCaseId());
         assertEquals("Build form", created.getName());
@@ -68,7 +68,7 @@ class TaskServiceTest {
     void createFailsWhenTheUseCaseIsMissing() {
         when(useCases.findById(1)).thenReturn(Optional.empty());
 
-        assertThrows(UseCaseNotFoundException.class, () -> service.create(1, "Task", null, null));
+        assertThrows(UseCaseNotFoundException.class, () -> service.create(1, "Task", null, null, null));
         verify(repository, never()).save(any());
     }
 
@@ -76,7 +76,7 @@ class TaskServiceTest {
     void createDoesNotSaveAnInvalidTask() {
         useCaseExists(1);
 
-        assertThrows(InvalidDataException.class, () -> service.create(1, " ", null, null));
+        assertThrows(InvalidDataException.class, () -> service.create(1, " ", null, null, null));
         verify(repository, never()).save(any());
     }
 
@@ -102,7 +102,7 @@ class TaskServiceTest {
         when(repository.findById(5)).thenReturn(Optional.of(stored(5)));
         when(repository.save(any(Task.class))).thenAnswer(call -> call.getArgument(0));
 
-        Task updated = service.update(5, "Renamed", "More", "Bo");
+        Task updated = service.update(5, "Renamed", "More", "Bo", null);
 
         assertEquals("Renamed", updated.getName());
         assertEquals("Bo", updated.getAssignedTo());
@@ -112,7 +112,7 @@ class TaskServiceTest {
     void updateFailsWhenMissing() {
         when(repository.findById(5)).thenReturn(Optional.empty());
 
-        assertThrows(TaskNotFoundException.class, () -> service.update(5, "x", null, null));
+        assertThrows(TaskNotFoundException.class, () -> service.update(5, "x", null, null, null));
     }
 
     @Test
@@ -121,10 +121,10 @@ class TaskServiceTest {
         useCaseExists(1);
         when(repository.findById(5)).thenReturn(Optional.of(stored(5)));
 
-        assertThrows(UseCaseNotFoundException.class, () -> service.create(1, "Task", null, null));
+        assertThrows(UseCaseNotFoundException.class, () -> service.create(1, "Task", null, null, null));
         assertThrows(UseCaseNotFoundException.class, () -> service.getAllByUseCase(1));
         assertThrows(TaskNotFoundException.class, () -> service.getById(5));
-        assertThrows(TaskNotFoundException.class, () -> service.update(5, "x", null, null));
+        assertThrows(TaskNotFoundException.class, () -> service.update(5, "x", null, null, null));
         assertThrows(TaskNotFoundException.class, () -> service.updateProgress(5, 10));
         assertThrows(TaskNotFoundException.class, () -> service.delete(5));
         verify(repository, never()).save(any());

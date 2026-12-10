@@ -26,7 +26,7 @@ class ExportControllerTest {
                 .contentType(containsString("application/x-tex"))
                 .header("Content-Disposition", equalTo("attachment; filename=\"facturacion-2-0.tex\""))
                 .body(containsString("Facturación 2.0"))
-                .body(containsString("\\section{Pay invoice}"));
+                .body(containsString(": Pay invoice}"));
     }
 
     @Test

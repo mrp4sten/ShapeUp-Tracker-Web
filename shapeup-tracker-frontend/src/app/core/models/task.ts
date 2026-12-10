@@ -2,6 +2,7 @@ export interface TaskInput {
   name: string;
   description?: string | null;
   assignedTo?: string | null;
+  tags?: string[];
 }
 
 export interface Task {
@@ -14,9 +15,13 @@ export interface Task {
   progress: number;
   /** Random colour picked by the backend when the task was created (#rrggbb). */
   color: string;
+  tags: string[];
   createdAt: string;
   updatedAt: string;
 }
+
+/** Shown next to the name so a task can be referred to, e.g. T-7. */
+export const taskLabel = (id: number) => `T-${id}`;
 
 export const TASK_LIMITS = { nameMax: 100, assignedToMax: 100, progressMin: 0, progressMax: 100 } as const;
 

@@ -113,12 +113,18 @@ public class LatexReportRenderer implements ReportRendererPort {
 
     private void appendSection(StringBuilder out, ProjectReport.Section section) {
         UseCase.Details details = section.useCase().getDetails();
-        out.append("\\section{").append(escape(details.name())).append("}\n");
+        String heading = "UC-{}" + section.useCase().getId() + ": " + escape(details.name());
+        // Unnumbered like ADRs: the id is how the app and the text refer to a use case
+        out.append("\\section*{").append(heading).append("}\n")
+                .append("\\addcontentsline{toc}{section}{").append(heading).append("}\n");
 
         field(out, "Actors", details.actors());
         field(out, "Scope", details.scope());
         field(out, "Level", details.level());
         field(out, "Estimated effort", details.effortTimeHours() + " h");
+        if (!details.tags().isEmpty()) {
+            field(out, "Tags", String.join(", ", details.tags()));
+        }
         markdownField(out, "Preconditions", details.flowPreconditions());
         markdownField(out, "Brief course of action", details.flowBriefCourseAction());
         markdownField(out, "Postconditions", details.flowPostconditions());
@@ -144,9 +150,12 @@ public class LatexReportRenderer implements ReportRendererPort {
                 .append("\\toprule\nTask & Assigned to & Progress \\\\\n\\midrule\n\\endhead\n");
         for (Task task : tasks) {
             // The leading {} stops a name that starts with [ or * from being read as an argument of the previous \\
-            out.append("{}").append(escape(task.getName()));
+            out.append("{}\\textbf{T-{}").append(task.getId()).append("} ").append(escape(task.getName()));
             if (task.getDescription() != null) {
                 out.append("\\newline{\\small ").append(escape(task.getDescription())).append('}');
+            }
+            if (!task.getTags().isEmpty()) {
+                out.append("\\newline{\\footnotesize\\itshape ").append(escape(String.join(", ", task.getTags()))).append('}');
             }
             out.append(" & ").append(task.getAssignedTo() == null ? "---" : escape(task.getAssignedTo()))
                     .append(" & ").append(task.getProgress()).append("\\% \\\\\n\\addlinespace\n");

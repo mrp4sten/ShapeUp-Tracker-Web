@@ -46,6 +46,9 @@ public class UseCaseEntity {
     @Column(name = "effort_time_hours", nullable = false)
     private Integer effortTimeHours;
 
+    @Column(nullable = false, columnDefinition = "text[]")
+    private String[] tags;
+
     @Column(name = "project_id", nullable = false, updatable = false)
     private Integer projectId;
 

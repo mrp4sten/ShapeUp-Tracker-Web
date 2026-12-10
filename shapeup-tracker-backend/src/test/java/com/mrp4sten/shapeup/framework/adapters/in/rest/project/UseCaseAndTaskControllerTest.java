@@ -70,6 +70,21 @@ class UseCaseAndTaskControllerTest {
     }
 
     @Test
+    void storesTagsOfUseCasesAndTasks() {
+        int useCaseId = createUseCase(createProject(), "Tagged");
+        String tagged = useCaseBody("Tagged", 2).replace("}", ",\"tags\":[\" API \",\"api\",\"UI\"]}");
+
+        given().contentType(ContentType.JSON).body(tagged).when().put("/use-cases/" + useCaseId)
+                .then().statusCode(200).body("tags", contains("api", "ui"));
+        given().when().get("/use-cases/" + useCaseId).then().body("tags", contains("api", "ui"));
+
+        int taskId = given().contentType(ContentType.JSON).body("{\"name\":\"T\",\"tags\":[\"Bug\"]}")
+                .when().post("/use-cases/" + useCaseId + "/tasks")
+                .then().statusCode(201).extract().path("id");
+        given().when().get("/tasks/" + taskId).then().body("tags", contains("bug"));
+    }
+
+    @Test
     void returns404ForUnknownParents() {
         given().contentType(ContentType.JSON).body(useCaseBody("X", 1))
                 .when().post("/projects/999999/use-cases")

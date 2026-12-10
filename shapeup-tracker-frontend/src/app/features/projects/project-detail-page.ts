@@ -7,10 +7,11 @@ import { TasksApi } from '../../core/api/tasks.api';
 import { UseCasesApi } from '../../core/api/use-cases.api';
 import { Pitch, Project, ProjectInput, writtenParts } from '../../core/models/project';
 import { Task, averageProgress, isCompleted } from '../../core/models/task';
-import { UseCase, UseCaseInput } from '../../core/models/use-case';
+import { UseCase, UseCaseInput, useCaseLabel } from '../../core/models/use-case';
 import { Alert } from '../../shared/alert';
 import { FileDownloader, fileSlug } from '../../shared/file-downloader';
 import { ProgressBar } from '../../shared/progress-bar';
+import { TagFilter, TagList, allTags, withTag } from '../../shared/tags';
 import { TaskHill } from '../../shared/task-hill';
 import { AdrSection } from '../adrs/adr-section';
 import { UseCaseForm } from '../use-cases/use-case-form';
@@ -19,7 +20,7 @@ import { ProjectForm } from './project-form';
 
 @Component({
   selector: 'app-project-detail-page',
-  imports: [RouterLink, RouterLinkActive, Alert, ProjectForm, UseCaseForm, TaskHill, ProgressBar, AdrSection, PitchSection],
+  imports: [RouterLink, RouterLinkActive, Alert, ProjectForm, UseCaseForm, TaskHill, ProgressBar, AdrSection, PitchSection, TagList, TagFilter],
   template: `
     <a class="text-sm text-accent hover:underline" routerLink="/projects">← Projects</a>
 
@@ -100,16 +101,19 @@ import { ProjectForm } from './project-form';
           </div>
         }
 
+        <app-tag-filter [tags]="useCaseTags()" [(selected)]="tagFilter" />
+
         @if (useCases().length === 0) {
           <p class="card muted">No use cases yet.</p>
         } @else {
           <ul class="grid gap-3 md:grid-cols-2">
-            @for (useCase of useCases(); track useCase.id) {
+            @for (useCase of shownUseCases(); track useCase.id) {
               <li class="card space-y-2 transition hover:border-ink-3">
                 <div class="flex items-center justify-between gap-3">
-                  <a class="font-medium text-accent hover:underline" [routerLink]="['/use-cases', useCase.id]">{{ useCase.name }}</a>
+                  <a class="font-medium text-accent hover:underline" [routerLink]="['/use-cases', useCase.id]"><span class="muted mr-1 font-mono text-xs font-normal">{{ useCaseLabel(useCase.id) }}</span>{{ useCase.name }}</a>
                   <span class="muted shrink-0 text-sm">{{ useCase.level }} · {{ useCase.effortTimeHours }} h</span>
                 </div>
+                <app-tag-list [tags]="useCase.tags" />
                 <app-progress-bar [value]="progressOf(useCase.id)" [label]="'Progress of ' + useCase.name" />
                 <p class="muted text-xs">{{ doneIn(useCase.id) }} of {{ tasksOf(useCase.id).length }} tasks completed</p>
               </li>
@@ -159,6 +163,11 @@ export class ProjectDetailPage implements OnInit {
   protected readonly adding = signal(false);
   protected readonly exporting = signal<ExportFormat | null>(null);
   protected readonly error = signal<string | null>(null);
+
+  protected readonly useCaseLabel = useCaseLabel;
+  protected readonly tagFilter = signal<string | null>(null);
+  protected readonly useCaseTags = computed(() => allTags(this.useCases()));
+  protected readonly shownUseCases = computed(() => withTag(this.useCases(), this.tagFilter()));
 
   protected readonly useCaseNames = computed(() => Object.fromEntries(this.useCases().map((u) => [u.id, u.name])));
 

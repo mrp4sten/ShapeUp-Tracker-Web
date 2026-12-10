@@ -52,13 +52,13 @@ class LatexReportRendererTest {
     void listsTasksWithTheirProgress() {
         var details = UseCase.Details.of("Pay", "a", "s", "l", "pre", "post", "flow", 4);
         var useCase = UseCase.restore(1, 1, details, Instant.EPOCH, Instant.EPOCH);
-        var task = Task.restore(1, 1, "Build form", "Fields", "Ana", 40, "#3987e5", Instant.EPOCH, Instant.EPOCH);
+        var task = Task.restore(1, 1, "Build form", "Fields", "Ana", 40, "#3987e5", java.util.List.of(), Instant.EPOCH, Instant.EPOCH);
 
         String latex = renderer.render(new ProjectReport(project("Billing"),
                 List.of(new ProjectReport.Section(useCase, List.of(task))), List.of()));
 
-        assertTrue(latex.contains("\\section{Pay}"));
-        assertTrue(latex.contains("{}Build form\\newline{\\small Fields} & Ana & 40\\% \\\\"));
+        assertTrue(latex.contains("\\section*{UC-{}1: Pay}"));
+        assertTrue(latex.contains("{}\\textbf{T-{}1} Build form\\newline{\\small Fields} & Ana & 40\\% \\\\"));
         assertTrue(latex.contains("\\textbf{Estimated effort:} 4 h"));
     }
 

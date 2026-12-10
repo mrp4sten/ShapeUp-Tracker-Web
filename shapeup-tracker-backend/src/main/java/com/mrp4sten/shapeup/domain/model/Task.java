@@ -33,6 +33,7 @@ public class Task {
     private String assignedTo;
     private int progress;
     private final String color;
+    private List<String> tags;
     private final Instant createdAt;
     private final Instant updatedAt;
 
@@ -51,6 +52,7 @@ public class Task {
                 Fields.optional("assignedTo", assignedTo, MAX_ASSIGNED_TO_LENGTH),
                 MIN_PROGRESS,
                 validColor(color),
+                List.of(),
                 null,
                 null);
     }
@@ -64,9 +66,10 @@ public class Task {
             String assignedTo,
             int progress,
             String color,
+            List<String> tags,
             Instant createdAt,
             Instant updatedAt) {
-        return new Task(id, useCaseId, name, description, assignedTo, progress, color, createdAt, updatedAt);
+        return new Task(id, useCaseId, name, description, assignedTo, progress, color, tags, createdAt, updatedAt);
     }
 
     /** Replaces the editable fields. Nothing changes if any value is invalid. */
@@ -77,6 +80,11 @@ public class Task {
         this.name = validName;
         this.description = validDescription;
         this.assignedTo = validAssignedTo;
+    }
+
+    /** Replaces the tags of the task. */
+    public void tag(List<String> tags) {
+        this.tags = Tags.normalize(tags);
     }
 
     /** Sets how far along the task is, from 0 (not started) to 100 (completed). */

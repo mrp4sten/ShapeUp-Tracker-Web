@@ -18,7 +18,8 @@ public class UseCaseRestMapper {
                 request.getFlowPreconditions(),
                 request.getFlowPostconditions(),
                 request.getFlowBriefCourseAction(),
-                request.getEffortTimeHours());
+                request.getEffortTimeHours())
+                .withTags(request.getTags());
     }
 
     public static UseCaseResponse toResponse(UseCase useCase) {
@@ -34,6 +35,7 @@ public class UseCaseRestMapper {
                 details.flowPostconditions(),
                 details.flowBriefCourseAction(),
                 details.effortTimeHours(),
+                details.tags(),
                 useCase.getCreatedAt(),
                 useCase.getUpdatedAt());
     }

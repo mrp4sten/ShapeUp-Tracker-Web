@@ -15,6 +15,7 @@ public class TaskRestMapper {
                         task.getName(),
                         task.getProgress(),
                         task.getColor(),
+                        task.getTags(),
                         task.getCreatedAt(),
                         task.getUpdatedAt())
                 .description(task.getDescription())
