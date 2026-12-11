@@ -1,10 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
+import { MembersApi } from '../../core/api/members.api';
 import { ProjectsApi } from '../../core/api/projects.api';
 import { TasksApi } from '../../core/api/tasks.api';
 import { UseCasesApi } from '../../core/api/use-cases.api';
 import {
+  InMemoryMembersApi,
   InMemoryProjectsApi,
   InMemoryTasksApi,
   InMemoryUseCasesApi,
@@ -17,6 +19,7 @@ describe('UseCaseDetailPage', () => {
   let useCases: InMemoryUseCasesApi;
   let tasks: InMemoryTasksApi;
   let projects: InMemoryProjectsApi;
+  let members: InMemoryMembersApi;
   let fixture: ComponentFixture<UseCaseDetailPage>;
   const el = () => fixture.nativeElement as HTMLElement;
   const button = (text: string) => [...el().querySelectorAll('button')].find((b) => b.textContent === text)!;
@@ -37,6 +40,11 @@ describe('UseCaseDetailPage', () => {
     useCases = new InMemoryUseCasesApi();
     tasks = new InMemoryTasksApi();
     projects = new InMemoryProjectsApi();
+    members = new InMemoryMembersApi();
+    const ana = { id: 'ana-id', email: 'ana@example.com', name: 'Ana' };
+    const bo = { id: 'bo-id', email: 'bo@example.com', name: 'Bo' };
+    members.members[7] = [{ user: ana, role: 'OWNER' }, { user: bo, role: 'EDITOR' }];
+    tasks.users = { 'ana-id': ana, 'bo-id': bo };
     useCases.create(7, sampleUseCaseInput).subscribe(); // gets id 1
     TestBed.configureTestingModule({
       providers: [
@@ -44,6 +52,7 @@ describe('UseCaseDetailPage', () => {
         { provide: UseCasesApi, useValue: useCases },
         { provide: TasksApi, useValue: tasks },
         { provide: ProjectsApi, useValue: projects },
+        { provide: MembersApi, useValue: members },
       ],
     });
   });
@@ -69,7 +78,7 @@ describe('UseCaseDetailPage', () => {
   });
 
   it('shows the use case and its tasks', async () => {
-    tasks.create(1, { name: 'Build form', assignedTo: 'Ana' }).subscribe();
+    tasks.create(1, { name: 'Build form', assigneeId: 'ana-id' }).subscribe();
     await render();
 
     expect(el().querySelector('h1')?.textContent).toContain('Pay an invoice');
@@ -83,7 +92,7 @@ describe('UseCaseDetailPage', () => {
     el().querySelector('form')!.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
 
-    expect(tasks.tasks).toMatchObject([{ useCaseId: 1, name: 'Write tests', description: null, assignedTo: null }]);
+    expect(tasks.tasks).toMatchObject([{ useCaseId: 1, name: 'Write tests', description: null, assignee: null }]);
     expect(el().textContent).toContain('Write tests');
     expect(el().querySelector<HTMLInputElement>('[formControlName=name]')!.value).toBe('');
   });
@@ -229,5 +238,39 @@ describe('UseCaseDetailPage', () => {
       expect(slider.value).toBe('30');
       expect(tasks.tasks[0].progress).toBe(30);
     });
+  });
+
+  it('assigns a new task to a member of the project', async () => {
+    await render();
+    fill('name', 'Write tests');
+    const select = el().querySelector<HTMLSelectElement>('form [formControlName=assigneeId]')!;
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Unassigned', 'Ana', 'Bo']);
+    select.value = 'bo-id';
+    select.dispatchEvent(new Event('change'));
+    el().querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    expect(tasks.tasks[0].assignee?.id).toBe('bo-id');
+    expect(el().textContent).toContain('Assigned to Bo');
+  });
+
+  it('narrows the tasks to one assignee or to the unassigned ones', async () => {
+    tasks.create(1, { name: 'Ana task', assigneeId: 'ana-id' }).subscribe();
+    tasks.create(1, { name: 'Bo task', assigneeId: 'bo-id' }).subscribe();
+    tasks.create(1, { name: 'Free task' }).subscribe();
+    await render();
+    const filter = [...el().querySelectorAll('select')].find((s) => !s.closest('form'))!;
+    const pick = async (value: string) => {
+      filter.value = value;
+      filter.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+      return [...el().querySelectorAll('li p.font-medium')].map((p) => p.textContent);
+    };
+
+    const onlyBo = await pick('bo-id');
+    expect(onlyBo.join()).toContain('Bo task');
+    expect(onlyBo.join()).not.toContain('Ana task');
+    expect((await pick('-')).join()).not.toMatch(/Ana task|Bo task/);
+    expect((await pick('')).length).toBe(3);
   });
 });

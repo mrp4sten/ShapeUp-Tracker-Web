@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, input, output } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Member, displayName } from '../../core/models/member';
 import { TASK_LIMITS, Task, TaskInput } from '../../core/models/task';
 import { parseTags, tagsValidator } from '../../shared/tags';
 
@@ -18,8 +19,13 @@ import { parseTags, tagsValidator } from '../../shared/tags';
         <textarea class="input" rows="2" formControlName="description"></textarea>
       </label>
       <label class="block">
-        <span class="label">Assigned to (optional)</span>
-        <input class="input" formControlName="assignedTo" maxlength="100" />
+        <span class="label">Assigned to</span>
+        <select class="input" formControlName="assigneeId">
+          <option value="">Unassigned</option>
+          @for (member of members(); track member.user.id) {
+            <option [value]="member.user.id">{{ displayName(member.user) }}</option>
+          }
+        </select>
       </label>
       <label class="block">
         <span class="label">Tags (optional)</span>
@@ -38,14 +44,17 @@ import { parseTags, tagsValidator } from '../../shared/tags';
 export class TaskForm implements OnInit {
   readonly initial = input<Task | null>(null);
   readonly busy = input(false);
+  /** The project's members: the only people a task can go to. */
+  readonly members = input<Member[]>([]);
   readonly saved = output<TaskInput>();
   readonly cancelled = output<void>();
 
   protected readonly limits = TASK_LIMITS;
+  protected readonly displayName = displayName;
   protected readonly form = inject(FormBuilder).nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(TASK_LIMITS.nameMax)]],
     description: [''],
-    assignedTo: ['', Validators.maxLength(TASK_LIMITS.assignedToMax)],
+    assigneeId: [''],
     tags: ['', tagsValidator],
   });
 
@@ -55,7 +64,7 @@ export class TaskForm implements OnInit {
       this.form.setValue({
         name: initial.name,
         description: initial.description ?? '',
-        assignedTo: initial.assignedTo ?? '',
+        assigneeId: initial.assignee?.id ?? '',
         tags: initial.tags.join(', '),
       });
     }
@@ -75,12 +84,12 @@ export class TaskForm implements OnInit {
       this.form.markAllAsTouched();
       return;
     }
-    const { name, description, assignedTo, tags } = this.form.getRawValue();
+    const { name, description, assigneeId, tags } = this.form.getRawValue();
     // The backend stores blank optional text as null, so send null instead of empty strings
     this.saved.emit({
       name: name.trim(),
       description: description.trim() || null,
-      assignedTo: assignedTo.trim() || null,
+      assigneeId: assigneeId || null,
       // reset() leaves the text empty, never null, because the form is non-nullable
       tags: parseTags(tags),
     });

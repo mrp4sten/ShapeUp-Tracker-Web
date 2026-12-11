@@ -1,7 +1,10 @@
+import { UserSummary } from './member';
+
 export interface TaskInput {
   name: string;
   description?: string | null;
-  assignedTo?: string | null;
+  /** A member of the project, or null for nobody. */
+  assigneeId?: string | null;
   tags?: string[];
 }
 
@@ -10,7 +13,7 @@ export interface Task {
   useCaseId: number;
   name: string;
   description: string | null;
-  assignedTo: string | null;
+  assignee: UserSummary | null;
   /** 0–100. At 100 the task is completed. */
   progress: number;
   /** Random colour picked by the backend when the task was created (#rrggbb). */
@@ -23,7 +26,7 @@ export interface Task {
 /** Shown next to the name so a task can be referred to, e.g. T-7. */
 export const taskLabel = (id: number) => `T-${id}`;
 
-export const TASK_LIMITS = { nameMax: 100, assignedToMax: 100, progressMin: 0, progressMax: 100 } as const;
+export const TASK_LIMITS = { nameMax: 100, progressMin: 0, progressMax: 100 } as const;
 
 export const isCompleted = (task: Task) => task.progress >= TASK_LIMITS.progressMax;
 

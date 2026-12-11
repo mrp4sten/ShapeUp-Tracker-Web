@@ -12,6 +12,9 @@ public interface TaskRepositoryPort {
 
     List<Task> findAllByUseCaseId(Integer useCaseId);
 
+    /** Leaves every task of the project that is assigned to the user without assignee. */
+    void unassignInProject(Integer projectId, String userId);
+
     /** Returns true if a task was deleted, false if the id does not exist. */
     boolean deleteById(Integer id);
 }

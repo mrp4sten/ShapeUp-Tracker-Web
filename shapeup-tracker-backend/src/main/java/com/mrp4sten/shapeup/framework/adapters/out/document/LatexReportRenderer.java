@@ -157,7 +157,7 @@ public class LatexReportRenderer implements ReportRendererPort {
             if (!task.getTags().isEmpty()) {
                 out.append("\\newline{\\footnotesize\\itshape ").append(escape(String.join(", ", task.getTags()))).append('}');
             }
-            out.append(" & ").append(task.getAssignedTo() == null ? "---" : escape(task.getAssignedTo()))
+            out.append(" & ").append(task.getAssignee() == null ? "---" : escape(task.getAssignee().displayName()))
                     .append(" & ").append(task.getProgress()).append("\\% \\\\\n\\addlinespace\n");
         }
         out.append("\\bottomrule\n\\end{longtable}\n\n");

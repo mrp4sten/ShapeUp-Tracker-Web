@@ -96,7 +96,7 @@ describe('HTTP API adapters', () => {
 
   it('tasks', () => {
     const api = TestBed.inject(HttpTasksApi);
-    const input = { name: 'Build form', description: null, assignedTo: 'Ana' };
+    const input = { name: 'Build form', description: null, assigneeId: 'ana-id' };
 
     api.listByUseCase(3).subscribe();
     expectCall('GET', '/use-cases/3/tasks');

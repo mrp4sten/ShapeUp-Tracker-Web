@@ -26,7 +26,7 @@ public class TaskController implements TasksApi {
     @Override
     public Response createTask(Integer useCaseId, TaskRequest request) {
         RequestBodies.require(request);
-        Task created = tasks.create(useCaseId, request.getName(), request.getDescription(), request.getAssignedTo(),
+        Task created = tasks.create(useCaseId, request.getName(), request.getDescription(), request.getAssigneeId(),
                 request.getTags());
         URI location = uriInfo.getBaseUriBuilder().path("tasks").path(created.getId().toString()).build();
         return Response.created(location).entity(TaskRestMapper.toResponse(created)).build();
@@ -45,7 +45,7 @@ public class TaskController implements TasksApi {
     @Override
     public Response updateTask(Integer id, TaskRequest request) {
         RequestBodies.require(request);
-        Task updated = tasks.update(id, request.getName(), request.getDescription(), request.getAssignedTo(),
+        Task updated = tasks.update(id, request.getName(), request.getDescription(), request.getAssigneeId(),
                 request.getTags());
         return Response.ok(TaskRestMapper.toResponse(updated)).build();
     }

@@ -52,7 +52,7 @@ class LatexReportRendererTest {
     void listsTasksWithTheirProgress() {
         var details = UseCase.Details.of("Pay", "a", "s", "l", "pre", "post", "flow", 4);
         var useCase = UseCase.restore(1, 1, details, Instant.EPOCH, Instant.EPOCH);
-        var task = Task.restore(1, 1, "Build form", "Fields", "Ana", 40, "#3987e5", java.util.List.of(), Instant.EPOCH, Instant.EPOCH);
+        var task = Task.restore(1, 1, "Build form", "Fields", new com.mrp4sten.shapeup.domain.model.User("ana-id", "ana@example.com", "Ana"), 40, "#3987e5", java.util.List.of(), Instant.EPOCH, Instant.EPOCH);
 
         String latex = renderer.render(new ProjectReport(project("Billing"),
                 List.of(new ProjectReport.Section(useCase, List.of(task))), List.of()));

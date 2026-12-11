@@ -13,12 +13,14 @@ import com.mrp4sten.shapeup.application.ports.out.CurrentUserPort;
 import com.mrp4sten.shapeup.application.ports.out.ProjectMemberRepositoryPort;
 import com.mrp4sten.shapeup.application.ports.out.TaskRepositoryPort;
 import com.mrp4sten.shapeup.application.ports.out.UseCaseRepositoryPort;
+import com.mrp4sten.shapeup.application.ports.out.UserRepositoryPort;
 import com.mrp4sten.shapeup.domain.exception.InvalidDataException;
 import com.mrp4sten.shapeup.domain.exception.TaskNotFoundException;
 import com.mrp4sten.shapeup.domain.exception.UseCaseNotFoundException;
 import com.mrp4sten.shapeup.domain.model.ProjectRole;
 import com.mrp4sten.shapeup.domain.model.Task;
 import com.mrp4sten.shapeup.domain.model.UseCase;
+import com.mrp4sten.shapeup.domain.model.User;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -30,11 +32,16 @@ class TaskServiceTest {
     private final UseCaseRepositoryPort useCases = mock(UseCaseRepositoryPort.class);
     private final ProjectMemberRepositoryPort members = mock(ProjectMemberRepositoryPort.class);
     private final CurrentUserPort currentUser = mock(CurrentUserPort.class);
-    private final TaskService service = new TaskService(repository, new ProjectAccess(members, useCases, currentUser));
+    private final UserRepositoryPort users = mock(UserRepositoryPort.class);
+    private final TaskService service =
+            new TaskService(repository, new ProjectAccess(members, useCases, currentUser), useCases, members, users);
+    private static final User ANA = new User("ana", "ana@example.com", "Ana");
 
     TaskServiceTest() {
         when(currentUser.id()).thenReturn("alice");
         projectOf("alice");
+        when(members.findRole(1, "ana")).thenReturn(Optional.of(ProjectRole.EDITOR));
+        when(users.findById("ana")).thenReturn(Optional.of(ANA));
     }
 
     /** Project 1 belongs to {@code owner}; the current user (alice) is only a member if she is that owner. */
@@ -57,12 +64,20 @@ class TaskServiceTest {
         useCaseExists(1);
         when(repository.save(any(Task.class))).thenAnswer(call -> call.getArgument(0));
 
-        Task created = service.create(1, " Build form ", "  ", "Ana", null);
+        Task created = service.create(1, " Build form ", "  ", "ana", null);
 
         assertEquals(1, created.getUseCaseId());
         assertEquals("Build form", created.getName());
         assertNull(created.getDescription());
-        assertEquals("Ana", created.getAssignedTo());
+        assertEquals(ANA, created.getAssignee());
+    }
+
+    @Test
+    void refusesToAssignSomeoneOutsideTheProject() {
+        useCaseExists(1);
+
+        assertThrows(InvalidDataException.class, () -> service.create(1, "Task", null, "stranger", null));
+        verify(repository, never()).save(any());
     }
 
     @Test
@@ -103,10 +118,11 @@ class TaskServiceTest {
         when(repository.findById(5)).thenReturn(Optional.of(stored(5)));
         when(repository.save(any(Task.class))).thenAnswer(call -> call.getArgument(0));
 
-        Task updated = service.update(5, "Renamed", "More", "Bo", null);
-
+        Task updated = service.update(5, "Renamed", "More", "ana", null);
         assertEquals("Renamed", updated.getName());
-        assertEquals("Bo", updated.getAssignedTo());
+        assertEquals(ANA, updated.getAssignee());
+
+        assertNull(service.update(5, "Renamed", "More", " ", null).getAssignee());
     }
 
     @Test

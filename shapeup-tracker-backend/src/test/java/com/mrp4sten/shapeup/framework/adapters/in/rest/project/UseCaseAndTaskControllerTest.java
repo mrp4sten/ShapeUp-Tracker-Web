@@ -129,13 +129,13 @@ class UseCaseAndTaskControllerTest {
         int useCaseId = createUseCase(createProject(), "UC");
 
         given().contentType(ContentType.JSON)
-                .body("{\"name\":\" Build form \",\"description\":\"Fields\",\"assignedTo\":\"Ana\"}")
+                .body("{\"name\":\" Build form \",\"description\":\"Fields\",\"assigneeId\":\"alice\"}")
                 .when().post("/use-cases/" + useCaseId + "/tasks")
                 .then().statusCode(201)
                 .header("Location", matchesPattern(".*/tasks/\\d+$"))
                 .body("useCaseId", equalTo(useCaseId))
                 .body("name", equalTo("Build form"))
-                .body("assignedTo", equalTo("Ana"))
+                .body("assignee.id", equalTo("alice"))
                 .body("progress", equalTo(0))
                 .body("color", matchesPattern("^#[0-9a-f]{6}$"));
 
@@ -152,7 +152,7 @@ class UseCaseAndTaskControllerTest {
                 .then().statusCode(200)
                 .body("name", equalTo("After"))
                 .body("description", nullValue())
-                .body("assignedTo", nullValue());
+                .body("assignee", nullValue());
 
         given().when().delete("/tasks/" + id).then().statusCode(204);
         given().when().get("/tasks/" + id).then().statusCode(404);
@@ -234,7 +234,7 @@ class UseCaseAndTaskControllerTest {
 
     private int createTask(int useCaseId, String name) {
         return given().contentType(ContentType.JSON)
-                .body("{\"name\":\"" + name + "\",\"description\":\"d\",\"assignedTo\":\"Ana\"}")
+                .body("{\"name\":\"" + name + "\",\"description\":\"d\",\"assigneeId\":\"alice\"}")
                 .when().post("/use-cases/" + useCaseId + "/tasks")
                 .then().statusCode(201).extract().path("id");
     }

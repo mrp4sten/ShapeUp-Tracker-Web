@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.mrp4sten.shapeup.application.ports.out.CurrentUserPort;
 import com.mrp4sten.shapeup.application.ports.out.ProjectMemberRepositoryPort;
+import com.mrp4sten.shapeup.application.ports.out.TaskRepositoryPort;
 import com.mrp4sten.shapeup.application.ports.out.UseCaseRepositoryPort;
 import com.mrp4sten.shapeup.application.ports.out.UserRepositoryPort;
 import com.mrp4sten.shapeup.domain.exception.AccessDeniedException;
@@ -30,8 +31,9 @@ class MemberServiceTest {
     private final ProjectMemberRepositoryPort members = mock(ProjectMemberRepositoryPort.class);
     private final UserRepositoryPort users = mock(UserRepositoryPort.class);
     private final CurrentUserPort currentUser = mock(CurrentUserPort.class);
+    private final TaskRepositoryPort tasks = mock(TaskRepositoryPort.class);
     private final MemberService service = new MemberService(
-            members, users, new ProjectAccess(members, mock(UseCaseRepositoryPort.class), currentUser), currentUser);
+            members, users, new ProjectAccess(members, mock(UseCaseRepositoryPort.class), currentUser), currentUser, tasks);
 
     MemberServiceTest() {
         when(currentUser.id()).thenReturn("alice");
@@ -106,6 +108,7 @@ class MemberServiceTest {
         service.remove(1, "alice");
 
         verify(members).delete(1, "alice");
+        verify(tasks).unassignInProject(1, "alice");
         verify(members, never()).delete(1, "bob");
     }
 

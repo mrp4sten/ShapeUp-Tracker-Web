@@ -3,6 +3,7 @@ package com.mrp4sten.shapeup.application.services;
 import com.mrp4sten.shapeup.application.ports.in.MemberUseCase;
 import com.mrp4sten.shapeup.application.ports.out.CurrentUserPort;
 import com.mrp4sten.shapeup.application.ports.out.ProjectMemberRepositoryPort;
+import com.mrp4sten.shapeup.application.ports.out.TaskRepositoryPort;
 import com.mrp4sten.shapeup.application.ports.out.UserRepositoryPort;
 import com.mrp4sten.shapeup.domain.exception.ConflictException;
 import com.mrp4sten.shapeup.domain.exception.InvalidDataException;
@@ -25,6 +26,7 @@ public class MemberService implements MemberUseCase {
     private final UserRepositoryPort users;
     private final ProjectAccess access;
     private final CurrentUserPort currentUser;
+    private final TaskRepositoryPort tasks;
 
     @Override
     public List<ProjectMember> list(Integer projectId) {
@@ -73,6 +75,8 @@ public class MemberService implements MemberUseCase {
             keepAnOwner(projectId);
         }
         members.delete(projectId, userId);
+        // Someone who can no longer open the project cannot keep its tasks
+        tasks.unassignInProject(projectId, userId);
     }
 
     /** Without an owner nobody could manage members or delete the project, so it would be stuck forever. */

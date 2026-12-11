@@ -3,6 +3,7 @@ package com.mrp4sten.shapeup.framework.adapters.in.rest.project;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.nullValue;
 
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -102,5 +103,28 @@ class ProjectRolesTest {
         given().when().delete("/projects/" + project).then().statusCode(403);
         given().contentType(ContentType.JSON).body("{\"role\":\"OWNER\"}")
                 .when().put("/projects/" + project + "/members/editor-1").then().statusCode(403);
+    }
+
+    @Test
+    @TestSecurity(user = "owner-4")
+    void tasksGoOnlyToMembersAndAreReleasedWhenTheyLeave() {
+        TestData data = new TestData(dataSource);
+        int project = data.member(data.project("Team"), "owner-4", "OWNER");
+        data.member(project, "dev-4", "EDITOR");
+        data.user("stranger-4");
+        int useCase = data.useCase(project);
+        String tasks = "/use-cases/" + useCase + "/tasks";
+
+        int task = given().contentType(ContentType.JSON).body("{\"name\":\"Build\",\"assigneeId\":\"dev-4\"}")
+                .when().post(tasks).then().statusCode(201)
+                .body("assignee.id", equalTo("dev-4"))
+                .body("assignee.name", equalTo("dev-4"))
+                .extract().path("id");
+        given().contentType(ContentType.JSON).body("{\"name\":\"Build\",\"assigneeId\":\"stranger-4\"}")
+                .when().post(tasks).then().statusCode(400);
+
+        given().when().delete("/projects/" + project + "/members/dev-4").then().statusCode(204);
+
+        given().when().get("/tasks/" + task).then().statusCode(200).body("assignee", nullValue());
     }
 }
