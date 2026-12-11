@@ -6,7 +6,7 @@ import { ExportFormat, ProjectsApi } from '../api/projects.api';
 import { TasksApi } from '../api/tasks.api';
 import { UseCasesApi } from '../api/use-cases.api';
 import { Adr, AdrInput } from '../models/adr';
-import { Member } from '../models/member';
+import { Member, UserSummary } from '../models/member';
 import { Pitch, Project, ProjectInput, ProjectRole } from '../models/project';
 import { Task, TaskInput } from '../models/task';
 import { UseCase, UseCaseInput } from '../models/use-case';
@@ -113,6 +113,12 @@ export class InMemoryUseCasesApi extends InMemory implements UseCasesApi {
 
 export class InMemoryTasksApi extends InMemory implements TasksApi {
   tasks: Task[] = [];
+  /** Who an assigneeId refers to, like the project members the backend looks up. */
+  users: Record<string, UserSummary> = {};
+
+  private assignee(input: TaskInput): UserSummary | null {
+    return input.assigneeId ? (this.users[input.assigneeId] ?? { id: input.assigneeId, name: input.assigneeId }) : null;
+  }
 
   listByUseCase(useCaseId: number) {
     return this.respond(() => this.tasks.filter((t) => t.useCaseId === useCaseId));
@@ -124,7 +130,7 @@ export class InMemoryTasksApi extends InMemory implements TasksApi {
         useCaseId,
         name: input.name,
         description: input.description ?? null,
-        assignedTo: input.assignedTo ?? null,
+        assignee: this.assignee(input),
         progress: 0,
         color: '#3987e5',
         tags: input.tags ?? [],
@@ -142,7 +148,7 @@ export class InMemoryTasksApi extends InMemory implements TasksApi {
         ...this.tasks[index],
         name: input.name,
         description: input.description ?? null,
-        assignedTo: input.assignedTo ?? null,
+        assignee: this.assignee(input),
         tags: input.tags ?? [],
       };
       return this.tasks[index];

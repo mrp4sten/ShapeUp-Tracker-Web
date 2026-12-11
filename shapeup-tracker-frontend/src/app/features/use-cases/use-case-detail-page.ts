@@ -3,9 +3,11 @@ import { Component, OnInit, computed, inject, input, signal, viewChild } from '@
 import { Router, RouterLink } from '@angular/router';
 import { Observable, forkJoin } from 'rxjs';
 import { errorMessage } from '../../core/api/error-message';
+import { MembersApi } from '../../core/api/members.api';
 import { ProjectsApi } from '../../core/api/projects.api';
 import { TasksApi } from '../../core/api/tasks.api';
 import { UseCasesApi } from '../../core/api/use-cases.api';
+import { Member, displayName } from '../../core/models/member';
 import { ProjectRole, canEdit } from '../../core/models/project';
 import { Task, TaskInput, averageProgress, isCompleted, taskLabel } from '../../core/models/task';
 import { UseCase, UseCaseInput, useCaseLabel } from '../../core/models/use-case';
@@ -73,7 +75,21 @@ import { UseCaseForm } from './use-case-form';
 
       <section>
         <h2 class="mb-3 text-lg font-semibold">Tasks</h2>
-        <app-tag-filter [tags]="taskTags()" [(selected)]="tagFilter" />
+        <div class="flex flex-wrap items-start gap-x-4">
+          <app-tag-filter [tags]="taskTags()" [(selected)]="tagFilter" />
+          @if (members().length > 0) {
+            <label class="mb-4 flex items-center gap-2 text-sm">
+              <span class="muted">Assignee</span>
+              <select class="input w-auto py-1" (change)="assigneeFilter.set($any($event.target).value)">
+                <option value="" [selected]="assigneeFilter() === ''">Everyone</option>
+                <option [value]="UNASSIGNED" [selected]="assigneeFilter() === UNASSIGNED">Unassigned</option>
+                @for (member of members(); track member.user.id) {
+                  <option [value]="member.user.id" [selected]="assigneeFilter() === member.user.id">{{ displayName(member.user) }}</option>
+                }
+              </select>
+            </label>
+          }
+        </div>
         <div class="grid gap-6 md:grid-cols-3">
           <div class="space-y-6 md:col-span-2">
             <div>
@@ -103,7 +119,7 @@ import { UseCaseForm } from './use-case-form';
           @if (editable()) {
             <div class="card h-fit">
               <h3 class="mb-3 font-semibold">New task</h3>
-              <app-task-form #newTask [busy]="saving()" (saved)="addTask($event)" />
+              <app-task-form #newTask [busy]="saving()" [members]="members()" (saved)="addTask($event)" />
             </div>
           }
         </div>
@@ -111,7 +127,7 @@ import { UseCaseForm } from './use-case-form';
 
       <ng-template #taskCard let-task>
         @if (editingTaskId() === task.id) {
-          <app-task-form [initial]="task" [busy]="saving()" (saved)="saveTask(task, $event)" (cancelled)="editingTaskId.set(null)" />
+          <app-task-form [initial]="task" [busy]="saving()" [members]="members()" (saved)="saveTask(task, $event)" (cancelled)="editingTaskId.set(null)" />
         } @else {
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
@@ -122,7 +138,7 @@ import { UseCaseForm } from './use-case-form';
               </p>
               @if (task.description) { <p class="text-sm text-ink-2">{{ task.description }}</p> }
               <app-tag-list [tags]="task.tags" />
-              @if (task.assignedTo) { <p class="muted text-xs">Assigned to {{ task.assignedTo }}</p> }
+              @if (task.assignee; as assignee) { <p class="muted text-xs">Assigned to {{ displayName(assignee) }}</p> }
             </div>
             @if (editable()) {
               <div class="flex shrink-0 gap-1">
@@ -157,6 +173,7 @@ export class UseCaseDetailPage implements OnInit {
   private readonly useCases = inject(UseCasesApi);
   private readonly taskApi = inject(TasksApi);
   private readonly projects = inject(ProjectsApi);
+  private readonly membersApi = inject(MembersApi);
   private readonly router = inject(Router);
   private readonly newTaskForm = viewChild('newTask', { read: TaskForm });
 
@@ -166,9 +183,20 @@ export class UseCaseDetailPage implements OnInit {
   protected readonly editable = computed(() => canEdit(this.role()));
   protected readonly tasks = signal<Task[]>([]);
   protected readonly tagFilter = signal<string | null>(null);
+  /** The project's members: who tasks can be assigned to, and who the list can be narrowed to. */
+  protected readonly members = signal<Member[]>([]);
+  /** '' shows everyone's tasks, UNASSIGNED the tasks of nobody, otherwise a user id. */
+  protected readonly assigneeFilter = signal('');
+  protected readonly UNASSIGNED = '-';
+  protected readonly displayName = displayName;
   protected readonly taskTags = computed(() => allTags(this.tasks()));
   /** The tag filter only narrows the lists: progress and the hill chart keep counting every task. */
-  private readonly shown = computed(() => withTag(this.tasks(), this.tagFilter()));
+  private readonly shown = computed(() => {
+    const who = this.assigneeFilter();
+    return withTag(this.tasks(), this.tagFilter()).filter(
+      (t) => who === '' || (who === this.UNASSIGNED ? t.assignee === null : t.assignee?.id === who),
+    );
+  });
   protected readonly pending = computed(() => this.shown().filter((t) => !isCompleted(t)));
   protected readonly completed = computed(() => this.shown().filter(isCompleted));
   protected readonly doneCount = computed(() => this.tasks().filter(isCompleted).length);
@@ -205,6 +233,10 @@ export class UseCaseDetailPage implements OnInit {
   private loadRole(projectId: number) {
     this.projects.get(projectId).subscribe({
       next: (project) => this.role.set(project.role),
+      error: (e) => this.error.set(errorMessage(e)),
+    });
+    this.membersApi.list(projectId).subscribe({
+      next: (members) => this.members.set(members),
       error: (e) => this.error.set(errorMessage(e)),
     });
   }
