@@ -14,7 +14,6 @@ import lombok.Getter;
 public class Task {
 
     public static final int MAX_NAME_LENGTH = 100;
-    public static final int MAX_ASSIGNED_TO_LENGTH = 100;
 
     public static final int MIN_PROGRESS = 0;
     public static final int MAX_PROGRESS = 100;
@@ -30,26 +29,27 @@ public class Task {
     private final Integer useCaseId;
     private String name;
     private String description;
-    private String assignedTo;
+    /** The member who does the task, or null. Must belong to the task's project (checked by the service). */
+    private User assignee;
     private int progress;
     private final String color;
     private List<String> tags;
     private final Instant createdAt;
     private final Instant updatedAt;
 
-    /** Creates a new task with no progress and a random colour. A blank description or assignee is stored as null. */
-    public static Task create(Integer useCaseId, String name, String description, String assignedTo) {
-        return create(useCaseId, name, description, assignedTo, randomColor());
+    /** Creates a new, unassigned task with no progress and a random colour. A blank description is stored as null. */
+    public static Task create(Integer useCaseId, String name, String description) {
+        return create(useCaseId, name, description, randomColor());
     }
 
     /** Creates a new task with a chosen colour (a {@code #rrggbb} value). */
-    public static Task create(Integer useCaseId, String name, String description, String assignedTo, String color) {
+    public static Task create(Integer useCaseId, String name, String description, String color) {
         return new Task(
                 null,
                 useCaseId,
                 Fields.required("name", name, MAX_NAME_LENGTH),
                 Fields.optional("description", description, Integer.MAX_VALUE),
-                Fields.optional("assignedTo", assignedTo, MAX_ASSIGNED_TO_LENGTH),
+                null,
                 MIN_PROGRESS,
                 validColor(color),
                 List.of(),
@@ -63,23 +63,26 @@ public class Task {
             Integer useCaseId,
             String name,
             String description,
-            String assignedTo,
+            User assignee,
             int progress,
             String color,
             List<String> tags,
             Instant createdAt,
             Instant updatedAt) {
-        return new Task(id, useCaseId, name, description, assignedTo, progress, color, tags, createdAt, updatedAt);
+        return new Task(id, useCaseId, name, description, assignee, progress, color, tags, createdAt, updatedAt);
     }
 
     /** Replaces the editable fields. Nothing changes if any value is invalid. */
-    public void update(String name, String description, String assignedTo) {
+    public void update(String name, String description) {
         String validName = Fields.required("name", name, MAX_NAME_LENGTH);
         String validDescription = Fields.optional("description", description, Integer.MAX_VALUE);
-        String validAssignedTo = Fields.optional("assignedTo", assignedTo, MAX_ASSIGNED_TO_LENGTH);
         this.name = validName;
         this.description = validDescription;
-        this.assignedTo = validAssignedTo;
+    }
+
+    /** Gives the task to someone, or to nobody with null. */
+    public void assign(User assignee) {
+        this.assignee = assignee;
     }
 
     /** Replaces the tags of the task. */

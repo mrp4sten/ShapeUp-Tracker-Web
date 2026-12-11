@@ -361,7 +361,7 @@ paths:
       tags: [Tasks]
       operationId: updateTask
       summary: Replace a task
-      description: The task stays in the same use case. Omitting description or assignedTo clears it.
+      description: The task stays in the same use case. Omitting description or assigneeId clears it.
       requestBody:
         required: true
         content:
@@ -947,7 +947,7 @@ components:
 
     TaskRequest:
       type: object
-      description: Data sent when creating or replacing a task. Blank text values are stored as empty.
+      description: Data sent when creating or replacing a task. A blank description is stored as empty.
       required: [name]
       properties:
         tags:
@@ -965,10 +965,13 @@ components:
         description:
           type: string
           example: Form with card and amount fields
-        assignedTo:
+        assigneeId:
           type: string
-          maxLength: 100
-          example: Ana
+          nullable: true
+          description: >-
+            Id of the project member who does the task (see /projects/{id}/members). Omitted, null or empty
+            leaves the task unassigned. Anyone else answers 400.
+          example: 4b7d1c4e-3f0a-4c8e-9d1e-2a6f5b8c9d01
 
     TaskProgressRequest:
       type: object
@@ -1021,9 +1024,8 @@ components:
         description:
           type: string
           nullable: true
-        assignedTo:
-          type: string
-          nullable: true
+        assignee:
+          $ref: "#/components/schemas/UserResponse"
         createdAt:
           type: string
           format: date-time

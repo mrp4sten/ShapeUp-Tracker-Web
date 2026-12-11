@@ -16,49 +16,58 @@ class TaskTest {
 
     @Test
     void trimsNameAndKeepsOptionalFields() {
-        Task task = Task.create(3, "  Build form  ", " Fields ", "Ana");
+        Task task = Task.create(3, "  Build form  ", " Fields ");
 
         assertEquals("Build form", task.getName());
         assertEquals("Fields", task.getDescription());
-        assertEquals("Ana", task.getAssignedTo());
+        assertNull(task.getAssignee());
         assertEquals(3, task.getUseCaseId());
     }
 
     @Test
     void blankOptionalFieldsBecomeNull() {
-        Task task = Task.create(3, "Build", "   ", null);
+        Task task = Task.create(3, "Build", "   ");
 
         assertNull(task.getDescription());
-        assertNull(task.getAssignedTo());
     }
 
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"", "   "})
     void rejectsMissingName(String name) {
-        assertThrows(InvalidDataException.class, () -> Task.create(3, name, null, null));
+        assertThrows(InvalidDataException.class, () -> Task.create(3, name, null));
     }
 
     @Test
     void enforcesLengthLimits() {
-        assertThrows(InvalidDataException.class, () -> Task.create(3, "a".repeat(101), null, null));
-        assertThrows(InvalidDataException.class, () -> Task.create(3, "ok", null, "a".repeat(101)));
+        assertThrows(InvalidDataException.class, () -> Task.create(3, "a".repeat(101), null));
     }
 
     @Test
     void failedUpdateLeavesTaskUnchanged() {
-        Task task = Task.create(3, "Build", "Desc", "Ana");
+        Task task = Task.create(3, "Build", "Desc");
 
-        assertThrows(InvalidDataException.class, () -> task.update("Other", "New", "a".repeat(101)));
+        assertThrows(InvalidDataException.class, () -> task.update(" ", "New"));
 
         assertEquals("Build", task.getName());
         assertEquals("Desc", task.getDescription());
-        assertEquals("Ana", task.getAssignedTo());
+    }
+
+    @Test
+    void canBeAssignedAndUnassigned() {
+        Task task = Task.create(3, "Build", null);
+        User ana = new User("ana-id", "ana@example.com", "Ana");
+
+        task.assign(ana);
+        assertEquals(ana, task.getAssignee());
+
+        task.assign(null);
+        assertNull(task.getAssignee());
     }
 
     @Test
     void newTaskStartsAtZeroWithAColourFromThePalette() {
-        Task task = Task.create(3, "Build", null, null);
+        Task task = Task.create(3, "Build", null);
 
         assertEquals(0, task.getProgress());
         assertFalse(task.isCompleted());
@@ -68,7 +77,7 @@ class TaskTest {
     @Test
     void colourIsRandomAcrossTasks() {
         long distinct = java.util.stream.IntStream.range(0, 200)
-                .mapToObj(i -> Task.create(3, "Build", null, null).getColor())
+                .mapToObj(i -> Task.create(3, "Build", null).getColor())
                 .distinct()
                 .count();
 
@@ -77,19 +86,19 @@ class TaskTest {
 
     @Test
     void acceptsAChosenColourAndRejectsABadOne() {
-        assertEquals("#aabbcc", Task.create(3, "Build", null, null, "#AABBCC").getColor());
-        assertThrows(InvalidDataException.class, () -> Task.create(3, "Build", null, null, "red"));
-        assertThrows(InvalidDataException.class, () -> Task.create(3, "Build", null, null, null));
+        assertEquals("#aabbcc", Task.create(3, "Build", null, "#AABBCC").getColor());
+        assertThrows(InvalidDataException.class, () -> Task.create(3, "Build", null, "red"));
+        assertThrows(InvalidDataException.class, () -> Task.create(3, "Build", null, null));
     }
 
     @Test
     void paletteColoursAreAllValid() {
-        Task.COLOR_PALETTE.forEach(color -> Task.create(3, "Build", null, null, color));
+        Task.COLOR_PALETTE.forEach(color -> Task.create(3, "Build", null, color));
     }
 
     @Test
     void progressReaching100CompletesTheTask() {
-        Task task = Task.create(3, "Build", null, null);
+        Task task = Task.create(3, "Build", null);
 
         task.updateProgress(60);
         assertEquals(60, task.getProgress());
@@ -102,7 +111,7 @@ class TaskTest {
     @ParameterizedTest
     @ValueSource(ints = {-1, 101, 1000})
     void rejectsProgressOutsideZeroToHundred(int progress) {
-        Task task = Task.create(3, "Build", null, null);
+        Task task = Task.create(3, "Build", null);
         task.updateProgress(30);
 
         assertThrows(InvalidDataException.class, () -> task.updateProgress(progress));
@@ -111,10 +120,10 @@ class TaskTest {
 
     @Test
     void editingTheTaskKeepsItsProgressAndColour() {
-        Task task = Task.create(3, "Build", null, null, "#3987e5");
+        Task task = Task.create(3, "Build", null, "#3987e5");
         task.updateProgress(70);
 
-        task.update("Renamed", null, null);
+        task.update("Renamed", null);
 
         assertEquals(70, task.getProgress());
         assertEquals("#3987e5", task.getColor());

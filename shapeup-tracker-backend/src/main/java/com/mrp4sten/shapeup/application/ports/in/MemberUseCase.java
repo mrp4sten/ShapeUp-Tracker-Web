@@ -14,6 +14,9 @@ public interface MemberUseCase {
     /** Only owners may change roles, and a project always keeps at least one owner. */
     ProjectMember changeRole(Integer projectId, String userId, ProjectRole role);
 
-    /** Owners may remove anyone; any member may remove themselves (leave). The last owner cannot leave. */
+    /**
+     * Owners may remove anyone; any member may remove themselves (leave). The last owner cannot leave. The
+     * person's tasks in the project become unassigned.
+     */
     void remove(Integer projectId, String userId);
 }

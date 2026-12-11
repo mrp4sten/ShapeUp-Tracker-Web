@@ -2,6 +2,9 @@ package com.mrp4sten.shapeup.framework.adapters.out.persistence;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -28,8 +31,13 @@ public class TaskEntity {
     @Column(columnDefinition = "text")
     private String description;
 
-    @Column(name = "assigned_to", length = 100)
-    private String assignedTo;
+    @Column(name = "assignee_id", length = 64)
+    private String assigneeId;
+
+    /** Read-only view of the assignee, for their name. assigneeId above is what gets written. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assignee_id", insertable = false, updatable = false)
+    private UserEntity assignee;
 
     @Column(nullable = false)
     private int progress;

@@ -19,6 +19,6 @@ public class TaskRestMapper {
                         task.getCreatedAt(),
                         task.getUpdatedAt())
                 .description(task.getDescription())
-                .assignedTo(task.getAssignedTo());
+                .assignee(task.getAssignee() == null ? null : MemberRestMapper.toResponse(task.getAssignee()));
     }
 }

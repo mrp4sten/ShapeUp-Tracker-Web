@@ -14,6 +14,11 @@ public record User(String id, String email, String name) {
         name = name == null ? "" : name.trim();
     }
 
+    /** How to show the user: their name, else their email, else their id. */
+    public String displayName() {
+        return !name.isBlank() ? name : email != null ? email : id;
+    }
+
     /** Emails are compared without case, so they are always stored in lower case. */
     public static String normalizeEmail(String email) {
         return email == null || email.isBlank() ? null : email.trim().toLowerCase(Locale.ROOT);

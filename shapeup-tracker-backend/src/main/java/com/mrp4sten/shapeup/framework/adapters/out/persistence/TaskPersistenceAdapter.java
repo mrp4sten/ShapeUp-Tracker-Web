@@ -3,7 +3,6 @@ package com.mrp4sten.shapeup.framework.adapters.out.persistence;
 import com.mrp4sten.shapeup.application.ports.out.TaskRepositoryPort;
 import com.mrp4sten.shapeup.domain.exception.TaskNotFoundException;
 import com.mrp4sten.shapeup.domain.model.Task;
-import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.List;
 import java.util.Optional;
@@ -14,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 public class TaskPersistenceAdapter implements TaskRepositoryPort {
 
     private final TaskPanacheRepository repository;
+    private final UserPanacheRepository users;
 
     @Override
     public Task save(Task task) {
@@ -24,7 +24,10 @@ public class TaskPersistenceAdapter implements TaskRepositoryPort {
 
         entity.setName(task.getName());
         entity.setDescription(task.getDescription());
-        entity.setAssignedTo(task.getAssignedTo());
+        String assigneeId = task.getAssignee() == null ? null : task.getAssignee().id();
+        entity.setAssigneeId(assigneeId);
+        // Keep the read-only association in step, so the saved task maps back with the right name
+        entity.setAssignee(assigneeId == null ? null : users.findById(assigneeId));
         entity.setProgress(task.getProgress());
         entity.setTags(task.getTags().toArray(String[]::new));
 
@@ -45,9 +48,19 @@ public class TaskPersistenceAdapter implements TaskRepositoryPort {
 
     @Override
     public List<Task> findAllByUseCaseId(Integer useCaseId) {
-        return repository.list("useCaseId", Sort.by("id"), useCaseId).stream()
+        // "left join fetch" loads the assignees in the same query (no N+1); unassigned tasks stay in the list
+        return repository.list("from TaskEntity t left join fetch t.assignee where t.useCaseId = ?1 order by t.id", useCaseId)
+                .stream()
                 .map(TaskPersistenceAdapter::toDomain)
                 .toList();
+    }
+
+    @Override
+    public void unassignInProject(Integer projectId, String userId) {
+        repository.update(
+                "assigneeId = null where assigneeId = ?1"
+                        + " and useCaseId in (select u.id from UseCaseEntity u where u.projectId = ?2)",
+                userId, projectId);
     }
 
     @Override
@@ -61,7 +74,7 @@ public class TaskPersistenceAdapter implements TaskRepositoryPort {
                 entity.getUseCaseId(),
                 entity.getName(),
                 entity.getDescription(),
-                entity.getAssignedTo(),
+                entity.getAssignee() == null ? null : UserPersistenceAdapter.toDomain(entity.getAssignee()),
                 entity.getProgress(),
                 entity.getColor(),
                 List.of(entity.getTags()),
